@@ -330,10 +330,9 @@ public final class ModGameTests {
         private void testKingHarvestBundles() {
             FakePlayer player = freshPlayer();
             BlockPos click = helper.absolutePos(new BlockPos(5, 2, 5));
-            BlockState kingState = level.getBlockState(click);
             discardGroundItems();
 
-            InteractionResult result = kingState.useWithoutItem(level, player, hit(click));
+            InteractionResult result = rightClick(player, click);
             helper.assertTrue(result.consumesAction(), "Right-clicking a Fruit King should harvest it");
             assertAreaAir(4, 4);
             helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 4,
@@ -368,46 +367,45 @@ public final class ModGameTests {
         // Root Shovel and whole-plant placement
         // ------------------------------------------------------------------
 
+        // Run block handling and the empty-hand fallback as well as the item itself.
+        private InteractionResult rightClick(FakePlayer player, BlockPos pos) {
+            return player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND, hit(pos));
+        }
+
         private void testRootShovelSingleAndKing() {
-            // Single variant: lose the plant on normal harvest, recover it whole with the shovel.
-            placeVariant(4, 4, ModBlocks.STRANGE_CARROT_PLANT.get());
+            BlockPos center = helper.absolutePos(new BlockPos(4, 2, 4));
             FakePlayer player = freshPlayer();
             ItemStack shovel = new ItemStack(ModItems.ROOT_SHOVEL.get());
             player.setItemInHand(InteractionHand.MAIN_HAND, shovel);
-
-            BlockPos center = helper.absolutePos(new BlockPos(4, 2, 4));
-            InteractionResult singleResult = ModItems.ROOT_SHOVEL.get().useOn(
-                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit(center)));
-
-            helper.assertTrue(singleResult.consumesAction(), "Root Shovel right-click should be consumed");
-            helper.assertTrue(level.getBlockState(center).isAir(), "Root Shovel should remove the single variant plant");
-            helper.assertTrue(countPlayerItem(player, ModItems.STRANGE_CARROT_PLANT.get()) == 1,
-                    "Root Shovel should give back one Strange Carrot plant item");
-            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 0,
-                    "Root Shovel must not also drop harvested carrots");
-
-            // Fruit King: clicking any slave cell collects all four cells as one plant item.
-            clearPlot();
-            setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
-            BlockPos changed = buildKingStand(4, 4);
-            grow(changed);
-            assertKingLayout(4, 4);
-
-            FakePlayer kingPlayer = freshPlayer();
-            kingPlayer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ROOT_SHOVEL.get()));
-            BlockPos slave = helper.absolutePos(new BlockPos(5, 2, 5));
             discardGroundItems();
-            InteractionResult kingResult = ModItems.ROOT_SHOVEL.get().useOn(
-                    new UseOnContext(kingPlayer, InteractionHand.MAIN_HAND, hit(slave)));
 
-            helper.assertTrue(kingResult.consumesAction(), "Root Shovel should accept a Fruit King cell");
-            helper.assertTrue(level.getBlockState(slave).isAir(), "Root Shovel should remove the clicked king cell");
-            assertAreaAir(4, 4);
-            helper.assertTrue(countPlayerItem(kingPlayer, ModItems.KING_CARROT_PLANT.get()) == 1,
-                    "Root Shovel should collect exactly one Fruit King plant item");
-            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 0
-                            && countGroundItems(ModItems.BOUNTIFUL_CARROT.get()) == 0,
-                    "Collecting a Fruit King with the shovel must not also drop produce");
+            int uses = 0;
+            for (var plant : List.of(ModBlocks.STRANGE_CARROT_PLANT.get(), ModBlocks.BOUNTIFUL_CARROT_PLANT.get())) {
+                placeVariant(4, 4, plant);
+                helper.assertTrue(rightClick(player, center).consumesAction(), "Root Shovel should collect " + plant);
+                helper.assertTrue(level.getBlockState(center).isAir(), "Single plant should be removed");
+                helper.assertTrue(countGroundItems(plant.family().produce(plant.kind()).get()) == 0, "Uprooting must not drop fruit");
+                helper.assertTrue(countPlayerItem(player, plant.asItem()) == 1, "Expected one whole plant for " + plant);
+                helper.assertTrue(shovel.getDamageValue() == ++uses, "Each single plant should cost one durability");
+            }
+
+            setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
+            for (int cell = 0; cell < 4; cell++) {
+                clearPlot();
+                grow(buildKingStand(4, 4));
+                assertKingLayout(4, 4);
+                discardGroundItems();
+                BlockPos click = center.offset(cell % 2, 0, cell / 2);
+                helper.assertTrue(rightClick(player, click).consumesAction(), "Should collect king from cell " + cell);
+                assertAreaAir(4, 4);
+                helper.assertTrue(countPlayerItem(player, ModItems.KING_CARROT_PLANT.get()) == cell + 1,
+                        "Each king should yield one whole plant");
+                helper.assertTrue(shovel.getDamageValue() == ++uses, "Each king should cost one durability");
+                helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 0
+                                && countGroundItems(ModItems.BOUNTIFUL_CARROT.get()) == 0
+                                && countGroundItems(ModItems.DREAM_CARROT_KING.get()) == 0,
+                        "Uprooting a king must not also drop fruit");
+            }
         }
 
         private void testKingPlantItemPlacesAllFourCells() {

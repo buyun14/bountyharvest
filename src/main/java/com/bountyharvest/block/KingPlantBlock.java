@@ -4,6 +4,7 @@ import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.crop.HarvestDrops;
 import com.bountyharvest.crop.KingCluster;
 import com.bountyharvest.crop.KingPart;
+import com.bountyharvest.item.RootShovelItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -11,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -78,6 +80,14 @@ public final class KingPlantBlock extends VegetationBlock {
     @Override
     protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
         return state.is(BlockTags.SUPPORTS_CROPS);
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        // PASS lets the shovel run before the empty-hand harvest fallback consumes the click.
+        if (stack.getItem() instanceof RootShovelItem) return InteractionResult.PASS;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     @Override
