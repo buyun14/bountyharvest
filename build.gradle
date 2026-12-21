@@ -1,0 +1,129 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.151'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    // Compile against NeoForge's published, already prepared 26.3 artifact.
+    // This skips NeoForm decompile/recompile (which is fragile for the republished
+    // 26.3 library metadata and also makes a clean build much faster).
+    enable {
+        version = project.neo_version
+        disableRecompilation = true
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.junit.platform:junit-platform-console-standalone:1.11.4'
+}
+
+// Some sandboxed/Windows setups cannot start Gradle's forked test worker when
+// the project path contains non-ASCII characters. runJUnit uses a plain
+// JavaExec + the JUnit Platform Console Launcher and is unaffected by that.
+// It is wired into `check`/`build`; the standard forked-worker `test` task is
+// disabled so `build` behaves the same on every machine.
+tasks.register('runJUnit', JavaExec) {
+    group = 'verification'
+    description = 'Runs the JUnit suite through the Console Launcher (part of check/build).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.junit.platform.console.ConsoleLauncher'
+    args 'execute', '--scan-classpath', sourceSets.test.output.classesDirs.singleFile.absolutePath,
+            '--details', 'tree', '--disable-ansi-colors'
+}
+
+tasks.named('test') {
+    enabled = false
+}
+
+tasks.named('check') {
+    dependsOn 'runJUnit'
+}
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+    exclude('**/*.bbmodel')
+    exclude('src/generated/**/.cache')
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+// ModDevGradle 2.0.151 still requests a Java 21 toolchain for this tiny asset
+// downloader helper even on a 26.3 project. The helper runs fine on the Java 25
+// JVM that is already running Gradle, so avoid requiring a second JDK.
+tasks.named('downloadAssets').configure {
+    def executableName = org.gradle.internal.os.OperatingSystem.current().isWindows() ? 'java.exe' : 'java'
+    javaExecutable.set(new File(System.getProperty('java.home'), 'bin/' + executableName).absolutePath)
+}
+
+jar {
+    manifest {
+        attributes('Implementation-Title': mod_name, 'Implementation-Version': mod_version)
+    }
+}

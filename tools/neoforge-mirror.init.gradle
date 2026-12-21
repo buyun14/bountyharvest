@@ -1,0 +1,31 @@
+// Optional build helper for networks where maven.neoforged.net is unreachable.
+// Usage: gradlew --init-script tools/neoforge-mirror.init.gradle build
+// The official CDN serves the same Maven paths as the primary repository.
+def officialHost = 'maven.neoforged.net'
+def mirrorHost = 'neoforged.forgecdn.net'
+
+def rewrite = { repositories ->
+    repositories.all { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url?.host == officialHost) {
+            repo.url = URI.create(repo.url.toString().replace(officialHost, mirrorHost))
+        }
+    }
+}
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.all { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url?.host == officialHost) {
+            repo.url = URI.create(repo.url.toString().replace(officialHost, mirrorHost))
+        }
+    }
+}
+
+settingsEvaluated { settings ->
+    rewrite(settings.pluginManagement.repositories)
+    rewrite(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects {
+    rewrite(buildscript.repositories)
+    rewrite(repositories)
+}
