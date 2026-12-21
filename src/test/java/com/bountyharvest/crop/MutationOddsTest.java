@@ -8,6 +8,24 @@ class MutationOddsTest {
     private static final double EPSILON = 1.0E-9D;
 
     @Test
+    void forecastWeightsTheKingRollByEachTentativeOutcome() {
+        var odds = MutationOdds.forecast(0.2, 0.3, 0.1, 0.2, 0.3);
+        assertEquals(0.45, odds.normal(), EPSILON);
+        assertEquals(0.16, odds.strange(), EPSILON);
+        assertEquals(0.21, odds.bountiful(), EPSILON);
+        assertEquals(0.18, odds.king(), EPSILON);
+    }
+
+    @Test
+    void forecastClipsBountifulAfterStrangeAsInTheActualRoll() {
+        var odds = MutationOdds.forecast(0.8, 0.9, 0, 0, 1);
+        assertEquals(0.8, odds.strange(), EPSILON);
+        assertEquals(0.2, odds.king(), EPSILON);
+        assertEquals(0, odds.normal(), EPSILON);
+        assertEquals(0, odds.bountiful(), EPSILON);
+    }
+
+    @Test
     void strangeChanceScalesWithDistinctOtherCropSpecies() {
         assertEquals(0.04D, MutationOdds.strangeChance(0, 0.04D, 0.03D), EPSILON);
         assertEquals(0.10D, MutationOdds.strangeChance(2, 0.04D, 0.03D), EPSILON);

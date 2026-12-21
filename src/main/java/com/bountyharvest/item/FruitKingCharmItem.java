@@ -1,10 +1,13 @@
 package com.bountyharvest.item;
 
+import com.bountyharvest.HarvestNotice;
+import com.bountyharvest.accessory.CharmRuntime;
 import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
@@ -71,9 +74,10 @@ public final class FruitKingCharmItem extends Item {
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         boolean active = !isActive(stack);
-        setActive(stack, active);
-        if (!level.isClientSide()) {
-            player.sendOverlayMessage(Component.translatable(
+        if (player instanceof ServerPlayer server) {
+            if (active) CharmRuntime.disableOthers(server, stack);
+            setActive(stack, active);
+            HarvestNotice.action(player, Component.translatable(
                             active ? "message.bountyharvest.charm.activated" : "message.bountyharvest.charm.deactivated",
                             stack.getHoverName())
                     .withStyle(active ? ChatFormatting.GREEN : ChatFormatting.GRAY));
@@ -116,6 +120,11 @@ public final class FruitKingCharmItem extends Item {
             tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.inactive").withStyle(ChatFormatting.GRAY));
         }
         tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.equip").withStyle(ChatFormatting.GRAY));
+        int left = stack.getMaxDamage() - stack.getDamageValue();
+        int seconds = left * DRAIN_INTERVAL_TICKS / 20;
+        tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.time", left, stack.getMaxDamage(),
+                seconds / 60, seconds % 60).withStyle(left * 10 <= stack.getMaxDamage()
+                ? ChatFormatting.RED : ChatFormatting.GRAY));
         for (CharmEffect effect : effects) {
             tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.effect",
                     PotionContents.getPotionDescription(effect.effect(), effect.amplifier()))

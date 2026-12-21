@@ -1,5 +1,8 @@
 package com.bountyharvest.item;
 
+import com.bountyharvest.HarvestNotice;
+import com.bountyharvest.crop.CropFamily;
+import com.bountyharvest.crop.MutationEngine;
 import com.bountyharvest.guide.GuideKnowledge;
 import com.bountyharvest.guide.GuidePages;
 import net.minecraft.ChatFormatting;
@@ -16,8 +19,13 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.CropBlock;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -29,6 +37,35 @@ import java.util.function.Consumer;
 public final class GuideBookItem extends WrittenBookItem {
     public GuideBookItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || !player.isSecondaryUseActive()) return InteractionResult.PASS;
+        var pos = context.getClickedPos();
+        var state = context.getLevel().getBlockState(pos);
+        CropFamily family = CropFamily.fromState(state);
+        if (family == null) return InteractionResult.PASS;
+        if (context.getLevel() instanceof ServerLevel level && player instanceof ServerPlayer server) {
+            if (!HarvestNotice.beginInspection(server, pos)) return InteractionResult.SUCCESS;
+            if (!(state.getBlock() instanceof CropBlock crop) || crop.isMaxAge(state)) {
+                HarvestNotice.action(player, Component.translatable("message.bountyharvest.settled",
+                        state.getBlock().getName()).withStyle(ChatFormatting.GREEN));
+            } else {
+                var field = MutationEngine.inspect(level, pos, family);
+                var odds = MutationEngine.forecast(level, pos, family, field);
+                var fmt = new DecimalFormat("0.##%", DecimalFormatSymbols.getInstance(Locale.ROOT));
+                var header = Component.translatable("message.bountyharvest.field", family.displayName(),
+                        crop.getAge(state), crop.getMaxAge(), field.same(), field.other(),
+                        field.fertile() ? Component.translatable("block.bountyharvest.fruitful_land") : Component.empty());
+                var details = Component.translatable("message.bountyharvest.forecast", fmt.format(odds.normal()),
+                        fmt.format(odds.strange()), fmt.format(odds.bountiful()), fmt.format(odds.king()));
+                server.sendSystemMessage(header.withStyle(ChatFormatting.GREEN).append("\n")
+                        .append(details.withStyle(ChatFormatting.GOLD)));
+            }
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

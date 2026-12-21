@@ -1,11 +1,10 @@
 package com.bountyharvest.guide;
 
+import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.item.GuideBookItem;
 import com.bountyharvest.registry.ModDataComponents;
 import com.bountyharvest.registry.ModItems;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
@@ -27,7 +26,17 @@ public final class GuideKnowledge {
     }
 
     public static int bit(CropFamily family) {
-        return 1 << family.ordinal();
+        // These persisted bits must survive changes to enum declaration order.
+        return 1 << index(family);
+    }
+
+    static int index(CropFamily family) {
+        return switch (family) {
+            case CARROT -> 0;
+            case POTATO -> 1;
+            case BEETROOT -> 2;
+            case WHEAT -> 3;
+        };
     }
 
     public static int recordedMask(ItemStack guideStack) {
@@ -40,7 +49,11 @@ public final class GuideKnowledge {
      */
     public static boolean discover(ServerPlayer player, ItemStack guideStack) {
         int before = recordedMask(guideStack);
-        int found = before;
+        return record(guideStack, before, inventoryMask(player));
+    }
+
+    private static int inventoryMask(ServerPlayer player) {
+        int found = 0;
         for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
             CropFamily family = familyOf(stack);
             if (family != null) {
@@ -51,6 +64,11 @@ public final class GuideKnowledge {
         if (offhandFamily != null) {
             found |= bit(offhandFamily);
         }
+        return found;
+    }
+
+    private static boolean record(ItemStack guideStack, int before, int inventoryMask) {
+        int found = before | inventoryMask;
         if (found != before) {
             guideStack.set(ModDataComponents.GUIDE_RECORDED.get(), found);
             return true;
@@ -66,20 +84,19 @@ public final class GuideKnowledge {
             return;
         }
 
+        int mask = -1;
         boolean changed = false;
         for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-            if (stack.getItem() instanceof GuideBookItem) {
-                changed |= discover(player, stack);
+            if (stack.getItem() instanceof GuideBookItem && recordedMask(stack) != ALL_MASK) {
+                if (mask < 0) mask = inventoryMask(player);
+                changed |= record(stack, recordedMask(stack), mask);
             }
         }
         ItemStack offhand = player.getItemBySlot(EquipmentSlot.OFFHAND);
-        if (offhand.getItem() instanceof GuideBookItem) {
-            changed |= discover(player, offhand);
+        if (offhand.getItem() instanceof GuideBookItem && recordedMask(offhand) != ALL_MASK) {
+            changed |= record(offhand, recordedMask(offhand), mask < 0 ? inventoryMask(player) : mask);
         }
-        if (changed) {
-            player.sendOverlayMessage(
-                    Component.translatable("message.bountyharvest.guide.unlocked").withStyle(ChatFormatting.GOLD));
-        }
+        if (changed) HarvestNotice.unlocked(player);
     }
 
     /**

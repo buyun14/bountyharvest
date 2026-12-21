@@ -298,6 +298,17 @@ def main():
         "tooltip.bountyharvest.processed",
         "tooltip.bountyharvest.wheat.strange", "tooltip.bountyharvest.wheat.bountiful",
     ]
+    # Dynamic feedback needs exactly the arguments supplied by its Java call site.
+    messages = {"field": 6, "forecast": 4, "settled": 1, "summary": 2, "charm.low": 1,
+                "place.soil": 3, "place.blocked": 3, "place.bounds": 3, "place.denied": 3}
+    formats = {f"message.bountyharvest.{name}": count for name, count in messages.items()}
+    formats["tooltip.bountyharvest.charm.time"] = 4
+    for key, count in formats.items():
+        for locale, translations in (("zh_cn", zh), ("en_us", en)):
+            text = translations.get(key, "").replace("%%", "")
+            check(text.count("%s") == count and "%" not in text.replace("%s", ""),
+                  f"invalid or missing {locale} format for {key}")
+
     for key in required_common:
         check(bool(zh.get(key)) and bool(en.get(key)), f"missing required localization key {key}")
 

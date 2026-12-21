@@ -16,6 +16,18 @@ public final class MutationOdds {
         return clamp01(base + Math.max(0, sameSpeciesNeighbours) * perPlant);
     }
 
+    public record Distribution(double normal, double strange, double bountiful, double king) {}
+
+    /** Probability of the final result, including each tentative outcome's best 2x2. */
+    public static Distribution forecast(double strange, double bountiful,
+                                        double kingNormal, double kingStrange, double kingBountiful) {
+        double s = clamp01(strange);
+        double b = Math.max(0, clamp01(strange + bountiful) - s);
+        double n = 1 - (s + b);
+        return new Distribution(n * (1 - kingNormal), s * (1 - kingStrange), b * (1 - kingBountiful),
+                n * kingNormal + s * kingStrange + b * kingBountiful);
+    }
+
     /**
      * Picks one single-plant outcome from a uniform [0, 1) roll. The two positive
      * outcomes are mutually exclusive; whatever is left is NORMAL.

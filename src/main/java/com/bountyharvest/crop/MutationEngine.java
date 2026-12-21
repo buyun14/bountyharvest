@@ -1,5 +1,6 @@
 package com.bountyharvest.crop;
 
+import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.block.KingPlantBlock;
 import com.bountyharvest.block.VariantPlantBlock;
 import com.bountyharvest.config.BountyConfig;
@@ -10,7 +11,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
@@ -63,12 +63,16 @@ public final class MutationEngine {
         tryMutate(level, pos, family);
     }
 
-    private static void tryMutate(ServerLevel level, BlockPos pos, CropFamily family) {
+    public record Field(int same, int other, boolean fertile, double strange, double bountiful) {}
+
+    public static Field inspect(ServerLevel level, BlockPos pos, CropFamily family) {
         int sameSpecies = 0;
         Set<Object> otherSpecies = new HashSet<>();
 
         for (int[] offset : NEIGHBOUR_OFFSETS) {
-            BlockState neighbour = level.getBlockState(pos.offset(offset[0], 0, offset[1]));
+            BlockPos nearby = pos.offset(offset[0], 0, offset[1]);
+            if (!level.hasChunkAt(nearby)) continue;
+            BlockState neighbour = level.getBlockState(nearby);
             CropFamily neighbourFamily = CropFamily.fromState(neighbour);
             if (neighbourFamily == family) {
                 sameSpecies++;
@@ -89,24 +93,26 @@ public final class MutationEngine {
                 BountyConfig.BOUNTIFUL_BASE_CHANCE.get(),
                 BountyConfig.BOUNTIFUL_NEIGHBOR_BONUS.get()
         );
-        if (level.getBlockState(pos.below()).is(ModBlocks.FRUITFUL_LAND.get())) {
+        boolean fertile = level.getBlockState(pos.below()).is(ModBlocks.FRUITFUL_LAND.get());
+        if (fertile) {
             pStrange += BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.get();
             pBountiful += BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.get();
         }
-        VariantKind tentative = MutationOdds.chooseSingle(level.getRandom().nextDouble(), pStrange, pBountiful);
+        return new Field(sameSpecies, otherSpecies.size(), fertile, pStrange, pBountiful);
+    }
 
-        KingCandidate bestKing = null;
-        for (int dx = -1; dx <= 0; dx++) {
-            for (int dz = -1; dz <= 0; dz++) {
-                BlockPos origin = pos.offset(dx, 0, dz);
-                double chance = kingChanceForRegion(level, origin, pos, family, tentative);
-                if (chance > 0.0D && (bestKing == null || chance > bestKing.chance())) {
-                    bestKing = new KingCandidate(origin, chance);
-                }
-            }
-        }
+    public static MutationOdds.Distribution forecast(ServerLevel level, BlockPos pos, CropFamily family, Field field) {
+        return MutationOdds.forecast(field.strange(), field.bountiful(),
+                bestKing(level, pos, family, VariantKind.NORMAL).chance(),
+                bestKing(level, pos, family, VariantKind.STRANGE).chance(),
+                bestKing(level, pos, family, VariantKind.BOUNTIFUL).chance());
+    }
 
-        if (bestKing != null && level.getRandom().nextDouble() < bestKing.chance()) {
+    private static void tryMutate(ServerLevel level, BlockPos pos, CropFamily family) {
+        Field field = inspect(level, pos, family);
+        VariantKind tentative = MutationOdds.chooseSingle(level.getRandom().nextDouble(), field.strange(), field.bountiful());
+        KingCandidate bestKing = bestKing(level, pos, family, tentative);
+        if (bestKing.chance() > 0 && level.getRandom().nextDouble() < bestKing.chance()) {
             placeKing(level, bestKing.origin(), family);
             return;
         }
@@ -116,6 +122,21 @@ public final class MutationEngine {
             level.setBlock(pos, variantState, Block.UPDATE_ALL);
             celebrate(level, Vec3.atCenterOf(pos), pos, family, tentative);
         }
+    }
+
+    private static KingCandidate bestKing(ServerLevel level, BlockPos pos, CropFamily family, VariantKind tentative) {
+        KingCandidate bestKing = new KingCandidate(pos, 0);
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dz = -1; dz <= 0; dz++) {
+                BlockPos origin = pos.offset(dx, 0, dz);
+                double chance = kingChanceForRegion(level, origin, pos, family, tentative);
+                if (chance > bestKing.chance()) {
+                    bestKing = new KingCandidate(origin, chance);
+                }
+            }
+        }
+
+        return bestKing;
     }
 
     /**
@@ -243,7 +264,7 @@ public final class MutationEngine {
                 .withStyle(color);
         double radiusSqr = 24.0D * 24.0D;
         for (ServerPlayer player : level.getPlayers(player -> player.position().distanceToSqr(center) <= radiusSqr)) {
-            player.sendOverlayMessage(message);
+            HarvestNotice.mutation(player, kind, message);
         }
     }
 

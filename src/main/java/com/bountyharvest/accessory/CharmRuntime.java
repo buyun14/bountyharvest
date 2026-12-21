@@ -1,8 +1,12 @@
 package com.bountyharvest.accessory;
 
+import com.bountyharvest.HarvestNotice;
+import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.item.FruitKingCharmItem;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -14,6 +18,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -31,20 +36,24 @@ public final class CharmRuntime {
             return;
         }
         long gameTime = player.level().getGameTime();
-        if (gameTime % FruitKingCharmItem.REFRESH_INTERVAL_TICKS == 0L) {
-            refresh(player);
-        }
-        if (gameTime % FruitKingCharmItem.DRAIN_INTERVAL_TICKS == 0L) {
-            drain(player);
-        }
+        boolean refresh = gameTime % FruitKingCharmItem.REFRESH_INTERVAL_TICKS == 0;
+        boolean drain = gameTime % FruitKingCharmItem.DRAIN_INTERVAL_TICKS == 0;
+        if (!refresh && !drain) return;
+        var active = activeCharms(player);
+        if (refresh) refresh(player, active);
+        if (drain) drain(player, active);
     }
 
     /**
      * Re-applies all active charms' effect sets. Returns how many charms contributed.
      */
     public static int refresh(ServerPlayer player) {
+        return refresh(player, activeCharms(player));
+    }
+
+    private static int refresh(ServerPlayer player, List<ItemStack> active) {
         int count = 0;
-        for (ItemStack stack : activeCharms(player)) {
+        for (ItemStack stack : active) {
             FruitKingCharmItem charm = (FruitKingCharmItem) stack.getItem();
             for (FruitKingCharmItem.CharmEffect effect : charm.effects()) {
                 player.addEffect(effect.instance());
@@ -59,11 +68,20 @@ public final class CharmRuntime {
      * applies Unbreaking and handles breaking normally.
      */
     public static int drain(ServerPlayer player) {
+        return drain(player, activeCharms(player));
+    }
+
+    private static int drain(ServerPlayer player, List<ItemStack> active) {
         ServerLevel level = player.level();
         int count = 0;
-        for (ItemStack stack : activeCharms(player)) {
-            stack.hurtAndBreak(1, level, player, ignored -> {
-            });
+        for (ItemStack stack : active) {
+            int threshold = stack.getMaxDamage() / 10;
+            int before = stack.getMaxDamage() - stack.getDamageValue();
+            stack.hurtAndBreak(1, level, player, ignored -> {});
+            if (!stack.isEmpty() && before > threshold && stack.getMaxDamage() - stack.getDamageValue() <= threshold) {
+                HarvestNotice.warning(player, Component.translatable("message.bountyharvest.charm.low",
+                        stack.getHoverName()).withStyle(ChatFormatting.RED));
+            }
             count++;
         }
         return count;
@@ -129,7 +147,25 @@ public final class CharmRuntime {
         return 0;
     }
 
+    public static void disableOthers(ServerPlayer player, ItemStack chosen) {
+        for (ItemStack stack : equippedCharms(player)) {
+            if (stack != chosen && stack.is(chosen.getItem())) FruitKingCharmItem.setActive(stack, false);
+        }
+    }
+
+    // Legacy saves and trades can introduce duplicates. Keep the first inventory slot.
     private static List<ItemStack> activeCharms(ServerPlayer player) {
+        var seen = EnumSet.noneOf(CropFamily.class);
+        var stacks = equippedCharms(player);
+        stacks.removeIf(stack -> {
+            if (seen.add(((FruitKingCharmItem) stack.getItem()).crop())) return false;
+            FruitKingCharmItem.setActive(stack, false);
+            return true;
+        });
+        return stacks;
+    }
+
+    private static List<ItemStack> equippedCharms(ServerPlayer player) {
         List<ItemStack> stacks = new ArrayList<>();
         for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
             if (stack.getItem() instanceof FruitKingCharmItem && FruitKingCharmItem.isActive(stack)) {

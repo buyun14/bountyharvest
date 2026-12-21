@@ -6,11 +6,10 @@ import com.bountyharvest.block.KingPlantBlock;
 import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.crop.KingPart;
+import com.bountyharvest.crop.MutationEngine;
 import com.bountyharvest.crop.VariantKind;
-import com.bountyharvest.enchantment.ModEnchantments;
 import com.bountyharvest.enchantment.HarvestEvents;
-import net.neoforged.neoforge.event.level.BlockDropsEvent;
-import java.util.ArrayList;
+import com.bountyharvest.enchantment.ModEnchantments;
 import com.bountyharvest.guide.GuideKnowledge;
 import com.bountyharvest.guide.GuidePages;
 import com.bountyharvest.item.BountyFoodItem;
@@ -48,13 +47,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -66,13 +65,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -262,6 +263,25 @@ public final class ModGameTests {
             setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
             BlockPos changed = buildKingStand(4, 4);
 
+            var field = MutationEngine.inspect(level, changed, CropFamily.CARROT);
+            var odds = MutationEngine.forecast(level, changed, CropFamily.CARROT, field);
+            helper.assertTrue(field.same() == 3 && odds.king() == 1.0 && odds.normal() == 0,
+                    "Forecast must include king formation even for tentative normal crops");
+            FakePlayer scout = freshPlayer();
+            scout.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.GUIDE_BOOK.get()));
+            var inspect = new UseOnContext(scout, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(changed), Direction.UP, changed, false));
+            var before = level.getBlockState(changed);
+            helper.assertTrue(ModItems.GUIDE_BOOK.get().useOn(inspect) == InteractionResult.PASS,
+                    "Ordinary book use should fall through to reading");
+            scout.setShiftKeyDown(true);
+            try {
+                helper.assertTrue(ModItems.GUIDE_BOOK.get().useOn(inspect).consumesAction()
+                                && level.getBlockState(changed).equals(before),
+                        "Inspection must leave the crop untouched");
+            } finally {
+                scout.setShiftKeyDown(false);
+            }
             grow(changed);
 
             assertKingLayout(4, 4);
@@ -389,6 +409,16 @@ public final class ModGameTests {
             player.setItemInHand(InteractionHand.MAIN_HAND, placedStack);
             BlockPos farmland = helper.absolutePos(new BlockPos(7, 1, 4));
 
+            var corner = farmland.offset(1, 1, 1);
+            level.setBlock(corner, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            var attempt = new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                    Vec3.atCenterOf(farmland), Direction.UP, farmland, false));
+            helper.assertTrue(ModItems.KING_CARROT_PLANT.get().useOn(attempt) == InteractionResult.FAIL
+                            && placedStack.getCount() == 2 && level.getBlockState(farmland.above()).isAir()
+                            && level.getBlockState(corner).is(Blocks.STONE),
+                    "An obstruction on the last cell must prevent the entire placement");
+            level.setBlock(corner, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+
             InteractionResult result = ModItems.KING_CARROT_PLANT.get().useOn(
                     new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(
                             Vec3.atCenterOf(farmland), Direction.UP, farmland, false)));
@@ -482,6 +512,17 @@ public final class ModGameTests {
             helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION) != null, "Carrot charm should grant Night Vision");
             helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION).getAmplifier() == 0, "Night Vision should be level I");
             helper.assertTrue(hasEffect(player, MobEffects.JUMP_BOOST, 0), "Carrot charm should grant Jump Boost I");
+
+            var duplicate = new ItemStack(ModItems.CARROT_CHARM.get());
+            FruitKingCharmItem.setActive(duplicate, true);
+            player.setItemSlot(EquipmentSlot.OFFHAND, duplicate);
+            helper.assertTrue(CharmRuntime.refresh(player) == 1 && !FruitKingCharmItem.isActive(duplicate),
+                    "Duplicate carried charms should not both drain");
+            duplicate.getItem().use(level, player, InteractionHand.OFF_HAND);
+            helper.assertTrue(FruitKingCharmItem.isActive(duplicate) && !FruitKingCharmItem.isActive(charm),
+                    "Explicit activation should replace the old charm");
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            FruitKingCharmItem.setActive(charm, true);
 
             int before = charm.getDamageValue();
             helper.assertTrue(CharmRuntime.drain(player) == 1, "drain() should find the active inventory charm");

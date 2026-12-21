@@ -42,6 +42,7 @@ public final class BountyHarvest {
         NeoForge.EVENT_BUS.addListener(HarvestEvents::onLivingDamage);
         NeoForge.EVENT_BUS.addListener(HarvestEvents::onArrowLoose);
         NeoForge.EVENT_BUS.addListener(GuideKnowledge::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(HarvestNotice::tick);
 
         LOGGER.info("丰穗物语正在萌发……");
     }

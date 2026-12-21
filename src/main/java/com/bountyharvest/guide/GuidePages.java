@@ -1,5 +1,6 @@
 package com.bountyharvest.guide;
 
+import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.CropFamily;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.Filterable;
@@ -22,7 +23,7 @@ public final class GuidePages {
     private static final String COMMON_LAND_ZH = page(
             "通用 · 丰饶土地",
             "把任意梦幻果王放在正中：四角放 4 个泥土，四边放 4 个骨粉，得到 4 块丰饶土地。",
-            "作物种在其上生长更快；奇异与丰硕概率各 +4 个百分点。");
+            "作物种在其上生长更快；奇异 +%s，丰硕 +%s（百分点）。");
 
     private static final String COMMON_BOOKS_ZH = page(
             "通用 · 附魔书",
@@ -32,7 +33,7 @@ public final class GuidePages {
     private static final String COMMON_LAND_EN = page(
             "General · Fruitful Land",
             "Center: any Dream Fruit King. Corners: 4 dirt. Edges: 4 bone meal. Makes 4 blocks.",
-            "On it, crops grow faster; Strange and Bountiful chances each gain 4 points.");
+            "On it, crops grow faster; Strange +%s, Bountiful +%s percentage points.");
 
     private static final String COMMON_BOOKS_EN = page(
             "General · Enchantment books",
@@ -185,11 +186,13 @@ public final class GuidePages {
         boolean zh = language != null && language.toLowerCase(Locale.ROOT).startsWith("zh");
         List<String> texts = new ArrayList<>();
         texts.add(intro(unlockedMask, zh));
-        texts.add(zh ? COMMON_LAND_ZH : COMMON_LAND_EN);
+        texts.add((zh ? COMMON_LAND_ZH : COMMON_LAND_EN).formatted(
+                points(BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.get()),
+                points(BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.get())));
         texts.add(zh ? COMMON_BOOKS_ZH : COMMON_BOOKS_EN);
         for (CropFamily family : CropFamily.values()) {
             if ((unlockedMask & GuideKnowledge.bit(family)) != 0) {
-                for (String page : (zh ? CROP_PAGES_ZH : CROP_PAGES_EN)[family.ordinal()]) {
+                for (String page : (zh ? CROP_PAGES_ZH : CROP_PAGES_EN)[GuideKnowledge.index(family)]) {
                     texts.add(page);
                 }
             }
@@ -205,6 +208,10 @@ public final class GuidePages {
                 pages,
                 true
         );
+    }
+
+    private static String points(double chance) {
+        return java.math.BigDecimal.valueOf(chance).movePointRight(2).stripTrailingZeros().toPlainString();
     }
 
     private static String intro(int mask, boolean zh) {

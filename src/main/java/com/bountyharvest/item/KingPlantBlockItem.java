@@ -1,5 +1,6 @@
 package com.bountyharvest.item;
 
+import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.block.KingPlantBlock;
 import com.bountyharvest.crop.KingPart;
 import net.minecraft.ChatFormatting;
@@ -39,27 +40,26 @@ public final class KingPlantBlockItem extends BlockItem {
         ItemStack stack = context.getItemInHand();
         KingPlantBlock king = (KingPlantBlock) getBlock();
 
-        if (!context.canPlace()
-                || !level.isInWorldBounds(origin)
-                || !level.isInWorldBounds(origin.offset(1, 0, 1))) {
-            return InteractionResult.FAIL;
-        }
-        if (player != null && !level.mayInteract(player, origin)) {
-            return InteractionResult.FAIL;
-        }
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!context.canPlace()) return reject(player, origin, "blocked");
 
+        // Validate the entire footprint before changing any cell or consuming the plant.
         for (int ox = 0; ox <= 1; ox++) {
             for (int oz = 0; oz <= 1; oz++) {
                 BlockPos cell = origin.offset(ox, 0, oz);
-                if (!level.getBlockState(cell).isAir()
-                        || !level.getBlockState(cell.below()).is(BlockTags.SUPPORTS_CROPS)) {
-                    return InteractionResult.FAIL;
+                if (!level.isInWorldBounds(cell) || !level.hasChunkAt(cell)
+                        || !level.getWorldBorder().isWithinBounds(cell)) {
+                    return reject(player, cell, "bounds");
+                }
+                if (player != null && (!level.mayInteract(player, cell)
+                        || !player.mayUseItemAt(cell, context.getClickedFace(), stack))) {
+                    return reject(player, cell, "denied");
+                }
+                if (!level.getBlockState(cell).isAir()) return reject(player, cell, "blocked");
+                if (!level.getBlockState(cell.below()).is(BlockTags.SUPPORTS_CROPS)) {
+                    return reject(player, cell, "soil");
                 }
             }
-        }
-
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
         }
 
         for (int ox = 0; ox <= 1; ox++) {
@@ -72,6 +72,12 @@ public final class KingPlantBlockItem extends BlockItem {
         level.playSound(null, origin, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 0.8F);
         stack.consume(1, player);
         return InteractionResult.SUCCESS;
+    }
+
+    private static InteractionResult reject(Player player, BlockPos cell, String reason) {
+        HarvestNotice.action(player, Component.translatable("message.bountyharvest.place." + reason,
+                cell.getX(), cell.getY(), cell.getZ()).withStyle(ChatFormatting.RED));
+        return InteractionResult.FAIL;
     }
 
     @Override
