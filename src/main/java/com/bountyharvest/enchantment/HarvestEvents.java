@@ -6,7 +6,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -38,6 +37,9 @@ public final class HarvestEvents {
     /** Level I / II / III heal 8 / 12 / 16 percent of the health damage dealt. */
     public static final float STARCH_LIFESTEAL_BASE = 0.04F;
     public static final float STARCH_LIFESTEAL_PER_LEVEL = 0.04F;
+    /** Sweetroot Bulwark gives 0.5 heart = 1 absorption point per total level, refreshed every 30s. */
+    public static final int SWEETROOT_SHIELD_REFRESH_TICKS = 600;
+    public static final int SWEETROOT_SHIELD_DURATION_TICKS = 600;
 
     private HarvestEvents() {
     }
@@ -62,7 +64,8 @@ public final class HarvestEvents {
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player && player.level().getGameTime() % 600 == 0
+        if (event.getEntity() instanceof ServerPlayer player
+                && player.level().getGameTime() % SWEETROOT_SHIELD_REFRESH_TICKS == 0
                 && player.isAlive() && !player.isSpectator()) {
             grantShield(player);
         }
@@ -71,20 +74,27 @@ public final class HarvestEvents {
     public static void grantShield(ServerPlayer player) {
         var enchantment = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(ModEnchantments.SWEETROOT_BULWARK);
-        int pieces = 0;
-        int ranks = 0;
+        int totalLevels = 0;
         for (EquipmentSlot slot : ARMOR) {
-            int rank = EnchantmentHelper.getItemEnchantmentLevel(enchantment, player.getItemBySlot(slot));
-            if (rank > 0) {
-                pieces++;
-                ranks += rank;
-            }
+            totalLevels += EnchantmentHelper.getItemEnchantmentLevel(enchantment, player.getItemBySlot(slot));
         }
-        if (pieces > 0) {
-            // Average the levels so a mixed set gets a proportional duration.
-            int ticks = 60 + 60 * ranks / pieces;
-            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, ticks, pieces - 1, false, false, true));
+        if (totalLevels <= 0) {
+            player.removeEffect(ModMobEffects.SWEETROOT_WARD);
+            return;
         }
+        // Level I..III per piece add up (four III pieces = 12 levels = 6 hearts).
+        // The duration is fixed at 30 seconds and the shield is topped up on every
+        // refresh, regardless of how many levels the player has.
+        int levels = Math.min(256, totalLevels);
+        player.removeEffect(ModMobEffects.SWEETROOT_WARD);
+        player.addEffect(new MobEffectInstance(
+                ModMobEffects.SWEETROOT_WARD,
+                SWEETROOT_SHIELD_DURATION_TICKS,
+                levels - 1,
+                false,
+                true,
+                true));
+        player.setAbsorptionAmount(player.getMaxAbsorption());
     }
 
     /**

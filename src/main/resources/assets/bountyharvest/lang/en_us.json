@@ -94,5 +94,6 @@
   "block.bountyharvest.king_carrot_plant": "Fruit King Carrot Plant",
   "block.bountyharvest.king_potato_plant": "Fruit King Potato Plant",
   "block.bountyharvest.king_beetroot_plant": "Fruit King Beetroot Plant",
-  "block.bountyharvest.king_wheat_plant": "Fruit King Wheat Plant"
+  "block.bountyharvest.king_wheat_plant": "Fruit King Wheat Plant",
+  "effect.bountyharvest.sweetroot_ward": "Sweetroot Bulwark"
 }

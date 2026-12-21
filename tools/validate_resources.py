@@ -130,7 +130,7 @@ def main():
 
     # Textures.
     png_files = sorted((ASSETS / "textures").rglob("*.png"))
-    check(len(png_files) == 66, f"expected 66 textures, found {len(png_files)}")
+    check(len(png_files) == 67, f"expected 67 textures, found {len(png_files)}")
     for path in png_files:
         with Image.open(path) as image:
             expected_size = (18, 18) if "mob_effect" in path.parts else (16, 16)
@@ -290,6 +290,7 @@ def main():
         "message.bountyharvest.charm.activated", "message.bountyharvest.charm.deactivated",
         "message.bountyharvest.guide.unlocked",
         "effect.bountyharvest.crimson_rush",
+        "effect.bountyharvest.sweetroot_ward",
         "bountyharvest.configuration.fruitful_land",
         "bountyharvest.configuration.fruitful_land.strangeBonus",
         "bountyharvest.configuration.fruitful_land.strangeBonus.tooltip",

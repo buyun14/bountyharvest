@@ -94,5 +94,6 @@
   "block.bountyharvest.king_carrot_plant": "果王胡萝卜植株",
   "block.bountyharvest.king_potato_plant": "果王土豆植株",
   "block.bountyharvest.king_beetroot_plant": "果王甜菜根植株",
-  "block.bountyharvest.king_wheat_plant": "果王小麦植株"
+  "block.bountyharvest.king_wheat_plant": "果王小麦植株",
+  "effect.bountyharvest.sweetroot_ward": "甜根壁垒"
 }
