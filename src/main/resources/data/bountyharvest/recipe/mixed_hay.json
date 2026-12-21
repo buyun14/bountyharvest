@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#bountyharvest:variants/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat",
+    "#bountyharvest:family/wheat"
+  ],
+  "result": {
+    "id": "minecraft:hay_block"
+  }
+}

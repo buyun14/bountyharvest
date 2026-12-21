@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "VCW"
+  ],
+  "key": {
+    "V": "#bountyharvest:variants/wheat",
+    "C": "minecraft:cocoa_beans",
+    "W": "#bountyharvest:family/wheat"
+  },
+  "result": {
+    "id": "minecraft:cookie",
+    "count": 8
+  }
+}

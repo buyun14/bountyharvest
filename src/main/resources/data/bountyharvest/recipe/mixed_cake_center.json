@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "SES",
+    "WVW"
+  ],
+  "key": {
+    "M": "minecraft:milk_bucket",
+    "S": "minecraft:sugar",
+    "E": "#minecraft:eggs",
+    "W": "#bountyharvest:family/wheat",
+    "V": "#bountyharvest:variants/wheat"
+  },
+  "result": {
+    "id": "minecraft:cake"
+  }
+}

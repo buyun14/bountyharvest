@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "unbound"
+    }
+  ],
+  "type": "unbound:oxygen_feed",
+  "items": [
+    "bountyharvest:strange_wheat"
+  ],
+  "oxygen": 210,
+  "rate": 6
+}

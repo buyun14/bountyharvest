@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "R ",
+    " C"
+  ],
+  "key": {
+    "R": "minecraft:fishing_rod",
+    "C": "#bountyharvest:variants/carrot"
+  },
+  "result": {
+    "id": "minecraft:carrot_on_a_stick"
+  }
+}

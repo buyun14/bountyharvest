@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCW"
+  ],
+  "key": {
+    "S": "bountyharvest:strange_wheat",
+    "C": "bountyharvest:bountiful_wheat",
+    "W": "#bountyharvest:variants/wheat"
+  },
+  "result": {
+    "id": "minecraft:bread"
+  }
+}

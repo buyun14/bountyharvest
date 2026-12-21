@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#bountyharvest:family/baked_potato",
+    "#bountyharvest:variants/carrot",
+    "minecraft:cooked_rabbit",
+    "minecraft:bowl",
+    "minecraft:shelf_mushroom"
+  ],
+  "result": {
+    "id": "minecraft:rabbit_stew"
+  }
+}

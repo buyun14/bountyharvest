@@ -14,6 +14,7 @@ import com.bountyharvest.item.KingPlantBlockItem;
 import com.bountyharvest.item.RootShovelItem;
 import com.bountyharvest.item.VariantPlantBlockItem;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.ToolMaterial;
@@ -32,20 +33,20 @@ public final class ModItems {
                     .rarity(Rarity.UNCOMMON));
 
     // Raw plant produce. Strange emphasizes potency, Bountiful emphasizes duration.
-    public static final DeferredItem<Item> STRANGE_CARROT = food("strange_carrot", FoodProfiles.STRANGE_CARROT);
-    public static final DeferredItem<Item> BOUNTIFUL_CARROT = food("bountiful_carrot", FoodProfiles.BOUNTIFUL_CARROT);
-    public static final DeferredItem<Item> STRANGE_POTATO = food("strange_potato", FoodProfiles.STRANGE_POTATO);
-    public static final DeferredItem<Item> BOUNTIFUL_POTATO = food("bountiful_potato", FoodProfiles.BOUNTIFUL_POTATO);
-    public static final DeferredItem<Item> STRANGE_BEETROOT = food("strange_beetroot", FoodProfiles.STRANGE_BEETROOT);
-    public static final DeferredItem<Item> BOUNTIFUL_BEETROOT = food("bountiful_beetroot", FoodProfiles.BOUNTIFUL_BEETROOT);
+    public static final DeferredItem<Item> STRANGE_CARROT = rawFood("strange_carrot", FoodProfiles.STRANGE_CARROT);
+    public static final DeferredItem<Item> BOUNTIFUL_CARROT = rawFood("bountiful_carrot", FoodProfiles.BOUNTIFUL_CARROT);
+    public static final DeferredItem<Item> STRANGE_POTATO = rawFood("strange_potato", FoodProfiles.STRANGE_POTATO);
+    public static final DeferredItem<Item> BOUNTIFUL_POTATO = rawFood("bountiful_potato", FoodProfiles.BOUNTIFUL_POTATO);
+    public static final DeferredItem<Item> STRANGE_BEETROOT = rawFood("strange_beetroot", FoodProfiles.STRANGE_BEETROOT);
+    public static final DeferredItem<Item> BOUNTIFUL_BEETROOT = rawFood("bountiful_beetroot", FoodProfiles.BOUNTIFUL_BEETROOT);
 
     // Wheat sheaves are ingredients, not directly edible.
     public static final DeferredItem<Item> STRANGE_WHEAT = ITEMS.registerItem("strange_wheat",
             properties -> new InfoItem(properties, "tooltip.bountyharvest.wheat.strange"),
-            properties -> properties.rarity(Rarity.UNCOMMON));
+            properties -> properties.compostable(ContextIntProviders.COMPOSTABLE_MEDIUM).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> BOUNTIFUL_WHEAT = ITEMS.registerItem("bountiful_wheat",
             properties -> new InfoItem(properties, "tooltip.bountyharvest.wheat.bountiful"),
-            properties -> properties.rarity(Rarity.RARE));
+            properties -> properties.compostable(ContextIntProviders.COMPOSTABLE_MEDIUM).rarity(Rarity.RARE));
 
     // Processed dishes.
     public static final DeferredItem<Item> STRANGE_GOLDEN_CARROT =
@@ -118,6 +119,11 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem("fruitful_land", ModBlocks.FRUITFUL_LAND);
 
     private ModItems() {
+    }
+
+    private static DeferredItem<Item> rawFood(String id, FoodProfile profile) {
+        return ITEMS.registerItem(id, properties -> new BountyFoodItem(properties, profile),
+                properties -> profile.applyTo(properties.compostable(ContextIntProviders.COMPOSTABLE_MEDIUM)));
     }
 
     private static DeferredItem<Item> food(String id, FoodProfile profile) {

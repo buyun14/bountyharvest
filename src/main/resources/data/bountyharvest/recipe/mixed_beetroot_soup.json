@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#bountyharvest:variants/beetroot",
+    "minecraft:beetroot",
+    "#bountyharvest:family/beetroot",
+    "#bountyharvest:family/beetroot",
+    "#bountyharvest:family/beetroot",
+    "#bountyharvest:family/beetroot",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "id": "minecraft:beetroot_soup",
+    "components": {
+      "minecraft:lore": [
+        {
+          "translate": "effect.minecraft.regeneration",
+          "extra": [
+            " (0:04)"
+          ]
+        }
+      ],
+      "minecraft:consumable": {
+        "on_consume_effects": [
+          {
+            "type": "minecraft:apply_effects",
+            "effects": [
+              {
+                "id": "minecraft:regeneration",
+                "duration": 80
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

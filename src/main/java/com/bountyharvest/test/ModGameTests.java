@@ -52,6 +52,8 @@ import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -170,6 +172,7 @@ public final class ModGameTests {
                 testGuideBookUnlocksPages();
                 clearPlot();
                 testFoodComponentsAndRecipes();
+                testCropCompatibility();
             } finally {
                 restoreDefaultOdds();
             }
@@ -696,6 +699,81 @@ public final class ModGameTests {
         private boolean hasEffect(FakePlayer player, Holder<MobEffect> effect, int amplifier) {
             MobEffectInstance instance = player.getEffect(effect);
             return instance != null && instance.getAmplifier() == amplifier && instance.getDuration() > 0;
+        }
+
+        private ItemStack craft(int width, Item... items) {
+            var stacks = java.util.Arrays.stream(items).map(ItemStack::new).toList();
+            var grid = CraftingInput.of(width, items.length / width, stacks);
+            return level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, level)
+                    .map(holder -> holder.value().assemble(grid)).orElse(ItemStack.EMPTY);
+        }
+
+        private void testCropCompatibility() {
+            Item s = ModItems.STRANGE_WHEAT.get();
+            Item b = ModItems.BOUNTIFUL_WHEAT.get();
+            var wheat = List.of(Items.WHEAT, s, b);
+            for (Item left : wheat) {
+                for (Item center : wheat) {
+                    for (Item right : wheat) {
+                        Item expected = left == center && center == right && center != Items.WHEAT
+                                ? (center == s ? ModItems.STRANGE_BREAD.get() : ModItems.BOUNTIFUL_BREAD.get())
+                                : Items.BREAD;
+                        helper.assertTrue(craft(3, left, center, right).is(expected), "Incorrect mixed bread");
+                    }
+                }
+            }
+            helper.assertTrue(craft(3, Items.WHEAT, Items.COCOA_BEANS, b).getCount() == 8, "Cookie yield");
+            helper.assertTrue(craft(3, Items.WHEAT, s, b, s, s, b, s, b, b).is(Items.HAY_BLOCK), "Mixed hay");
+            helper.assertTrue(craft(3, Items.MILK_BUCKET, Items.MILK_BUCKET, Items.MILK_BUCKET,
+                    Items.SUGAR, Items.EGG, Items.SUGAR, Items.WHEAT, Items.WHEAT, s).is(Items.CAKE), "Mixed cake");
+            helper.assertTrue(craft(3, ModItems.STRANGE_CARROT.get(), ModItems.BAKED_BOUNTIFUL_POTATO.get(),
+                    Items.BOWL, Items.COOKED_RABBIT, Items.RED_MUSHROOM, Items.AIR).is(Items.RABBIT_STEW), "Mixed stew");
+            helper.assertTrue(craft(3, ModItems.DREAM_WHEAT_KING.get(), s, b).isEmpty(), "Do not consume kings");
+            helper.assertTrue(new ItemStack(s).has(DataComponents.COMPOSTABLE), "Wheat should compost");
+            Item beet = ModItems.STRANGE_BEETROOT.get();
+            for (boolean rich : List.of(false, true)) {
+                var soup = craft(3, Items.BOWL, beet, beet, beet, beet, beet,
+                        rich ? ModItems.BOUNTIFUL_BEETROOT.get() : Items.BEETROOT, Items.AIR, Items.AIR);
+                helper.assertTrue(soup.is(Items.BEETROOT_SOUP) && soup.has(DataComponents.USE_REMAINDER),
+                        "Soup must preserve vanilla bowl return");
+                FakePlayer player = freshPlayer();
+                player.setHealth(10);
+                player.getFoodData().setFoodLevel(6);
+                soup.get(DataComponents.CONSUMABLE).onConsume(level, player, soup);
+                var effect = player.getEffect(MobEffects.REGENERATION);
+                helper.assertTrue(effect != null && effect.getDuration() == (rich ? 800 : 80), "Soup regeneration");
+            }
+            boolean unbound = net.neoforged.fml.ModList.get().isLoaded("unbound");
+            if (unbound) {
+                checkReactorFeed(s, 210, 6);
+                checkReactorFeed(b, 320, 4);
+                for (Item root : List.of(ModItems.STRANGE_POTATO.get(), ModItems.STRANGE_CARROT.get(),
+                        ModItems.STRANGE_BEETROOT.get())) {
+                    checkReactorFeed(root, 120, 6);
+                }
+                for (Item root : List.of(ModItems.BOUNTIFUL_POTATO.get(), ModItems.BOUNTIFUL_CARROT.get(),
+                        ModItems.BOUNTIFUL_BEETROOT.get())) {
+                    checkReactorFeed(root, 180, 4);
+                }
+            }
+            for (String feed : List.of("strange_roots", "bountiful_roots", "strange_wheat", "bountiful_wheat")) {
+                var key = ResourceKey.create(Registries.RECIPE, id("compat/unbound/" + feed));
+                helper.assertTrue(level.getServer().getRecipeManager().byKey(key).isPresent() == unbound,
+                        "Unexpected Unbound recipe state for " + feed);
+            }
+        }
+
+        // Only the integration test inspects Unbound. Gameplay uses conditional data recipes.
+        private void checkReactorFeed(Item item, int oxygen, int rate) {
+            try {
+                var books = Class.forName("me.moltea.unbound.machine.air.AirBooks");
+                var feed = books.getMethod("feed", ItemStack.class).invoke(null, new ItemStack(item));
+                helper.assertTrue(feed != null && feed.getClass().getMethod("oxygen").invoke(feed).equals(oxygen)
+                                && feed.getClass().getMethod("rate").invoke(feed).equals(rate),
+                        "Incorrect reactor feed for " + item + ": " + feed);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Cannot inspect Unbound reactor feed", e);
+            }
         }
 
         private void testFoodComponentsAndRecipes() {

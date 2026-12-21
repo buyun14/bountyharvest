@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#bountyharvest:variants/beetroot"
+  ],
+  "result": {
+    "id": "minecraft:red_dye"
+  }
+}

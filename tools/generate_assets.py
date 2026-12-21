@@ -43,7 +43,9 @@ ENCHANTMENTS = {
 
 def write_json(path: Path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def model_ref(item_id: str):
@@ -210,11 +212,89 @@ def cooking(recipe_id: str, ingredient: str, result: str, kind: str, cooking_tim
     return recipe_id, ingredient
 
 
+def variants(crop):
+    return f"#{NS}:variants/{crop}"
+
+
+def family(crop):
+    return f"#{NS}:family/{crop}"
+
+
+def generate_crop_compat():
+    # Narrow recipe tags keep third-party crops out of our conversion recipes.
+    for crop in (*CROPS, "baked_potato"):
+        values = [f"{NS}:baked_{kind}_potato" if crop == "baked_potato" else f"{NS}:{kind}_{crop}"
+                  for kind in ("strange", "bountiful")]
+        write_json(DATA / f"tags/item/variants/{crop}.json", {"values": values})
+        write_json(DATA / f"tags/item/family/{crop}.json", {"values": [f"minecraft:{crop}", variants(crop)]})
+        if crop in CROPS:
+            write_json(RES / f"data/c/tags/item/crops/{crop}.json", {"values": [variants(crop)]})
+
+    for animal, crops in {"pig": CROPS[:3], "rabbit": ("carrot",), "cow": ("wheat",),
+                          "sheep": ("wheat",), "goat": ("wheat",)}.items():
+        write_json(RES / f"data/minecraft/tags/item/{animal}_food.json",
+                   {"values": [variants(crop) for crop in crops]})
+
+    # Unbound prefers exact IDs over the generic #c:crops feed. Rate also scales power.
+    for kind, rate, roots, wheat in (("strange", 6, 120, 210), ("bountiful", 4, 180, 320)):
+        for name, crops, oxygen in (("roots", CROPS[:3], roots), ("wheat", ("wheat",), wheat)):
+            write_json(DATA / f"recipe/compat/unbound/{kind}_{name}.json", {
+                "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "unbound"}],
+                "type": "unbound:oxygen_feed",
+                "items": [f"{NS}:{kind}_{crop}" for crop in crops],
+                "oxygen": oxygen, "rate": rate,
+            })
+
+
+def kitchen_recipes():
+    # Require at least one variant so vanilla-only grids never match our recipes.
+    w, v = family("wheat"), variants("wheat")
+    plain = "minecraft:wheat"
+    yield shapeless("mixed_hay", [v] + [w] * 8, "minecraft:hay_block")
+    yield shapeless("variant_packed_mud", [v, "minecraft:mud"], "minecraft:packed_mud")
+    yield shapeless("variant_red_dye", [variants("beetroot")], "minecraft:red_dye")
+    beet = variants("beetroot")
+    for name, seconds, roots in (
+            ("mixed", 4, [beet, "minecraft:beetroot"] + [family("beetroot")] * 4),
+            ("rich", 40, [beet] * 6)):
+        yield shapeless(f"{name}_beetroot_soup", [*roots, "minecraft:bowl"], "minecraft:beetroot_soup", {
+            "minecraft:lore": [{"translate": "effect.minecraft.regeneration", "extra": [f" (0:{seconds:02d})"]}],
+            "minecraft:consumable": {"on_consume_effects": [{
+                "type": "minecraft:apply_effects",
+                "effects": [{"id": "minecraft:regeneration", "duration": seconds * 20}],
+            }]},
+        })
+    yield shaped("variant_carrot_on_a_stick", ["R ", " C"],
+                 {"R": "minecraft:fishing_rod", "C": variants("carrot")}, "minecraft:carrot_on_a_stick")
+    # The game mirrors shaped recipes. A variant can be in the middle or on either end.
+    yield shaped("mixed_cookie", ["VCW"], {"V": v, "C": "minecraft:cocoa_beans", "W": w},
+                 "minecraft:cookie", count=8)
+    for slot, row in (("center", "WVW"), ("edge", "VPW")):
+        keys = {"M": "minecraft:milk_bucket", "S": "minecraft:sugar", "E": "#minecraft:eggs",
+                "W": w, "V": v}
+        if slot == "edge":
+            keys["P"] = plain
+        yield shaped(f"mixed_cake_{slot}", ["MMM", "SES", row], keys, "minecraft:cake")
+
+    # Choose a side different from the centre. Homogeneous rows retain their special loaves.
+    strange, bounty = f"{NS}:strange_wheat", f"{NS}:bountiful_wheat"
+    for name, side, center, other in (("plain_center", v, plain, w), ("plain_edge", plain, v, w),
+                                       ("strange_center", bounty, strange, v), ("bountiful_center", strange, bounty, v)):
+        yield shaped(f"mixed_bread_{name}", ["SCW"], {"S": side, "C": center, "W": other}, "minecraft:bread")
+
+    for mushroom in ("brown", "red", "shelf"):
+        for name, carrot, potato in (("carrot", variants("carrot"), family("baked_potato")),
+                                     ("potato", "minecraft:carrot", variants("baked_potato"))):
+            yield shapeless(f"mixed_stew_{mushroom}_{name}",
+                            [potato, carrot, "minecraft:cooked_rabbit", "minecraft:bowl", f"minecraft:{mushroom}_mushroom"],
+                            "minecraft:rabbit_stew")
+
+
 def generate_recipes():
     recipes = []
     recipes.append(shaped(
         "root_shovel", ["I", "W", "S"],
-        {"I": "minecraft:iron_ingot", "W": "minecraft:wheat", "S": "minecraft:stick"},
+        {"I": "minecraft:iron_ingot", "W": family("wheat"), "S": "minecraft:stick"},
         "bountyharvest:root_shovel", "equipment",
     ))
     recipes.append(shaped(
@@ -303,6 +383,12 @@ def generate_recipes():
         "fruitful_land": "minecraft:dirt",
         "guide_book": "minecraft:feather",
     }
+    for recipe_id, first in kitchen_recipes():
+        # Shapeless recipes start with their unlock ingredient unless the potato is flexible.
+        unlock = first if first.startswith("#bountyharvest:variants/") else variants("wheat")
+        if first == family("baked_potato") or recipe_id == "variant_carrot_on_a_stick":
+            unlock = variants("carrot")
+        recipes.append((recipe_id, unlock))
     for recipe_id, ingredient in recipes:
         ingredient_id = ingredient_for.get(recipe_id)
         if ingredient_id is None:
@@ -328,6 +414,7 @@ def generate_recipes():
 
 
 def generate_tags():
+    generate_crop_compat()
     write_json(RES / "data/minecraft/tags/item/shovels.json", {
         "values": [f"{NS}:root_shovel"],
     })

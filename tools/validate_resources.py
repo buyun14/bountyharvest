@@ -21,11 +21,17 @@ DATA = RES / "data/bountyharvest"
 VANILLA_INGREDIENTS = {
     "minecraft:iron_ingot", "minecraft:wheat", "minecraft:stick", "minecraft:gold_nugget",
     "minecraft:dirt", "minecraft:bone_meal", "minecraft:honeycomb", "minecraft:book",
-    "minecraft:feather",
+    "minecraft:feather", "minecraft:beetroot", "minecraft:mud", "minecraft:fishing_rod", "minecraft:cocoa_beans",
+    "minecraft:milk_bucket", "minecraft:sugar", "minecraft:bowl", "minecraft:cooked_rabbit",
+    "minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:shelf_mushroom", "minecraft:carrot",
 }
 KNOWN_ITEMS = {f"bountyharvest:{item_id}" for item_id in ga.ALL_ITEMS} | VANILLA_INGREDIENTS
-KNOWN_RESULTS = KNOWN_ITEMS | {"minecraft:enchanted_book"}
-KNOWN_TAG_INGREDIENTS = {"#bountyharvest:dream_fruit_kings"}
+KNOWN_RESULTS = KNOWN_ITEMS | {"minecraft:" + name for name in (
+    "enchanted_book", "hay_block", "packed_mud", "red_dye", "beetroot_soup",
+    "carrot_on_a_stick", "cookie", "cake", "bread", "rabbit_stew")}
+KNOWN_TAG_INGREDIENTS = {"#bountyharvest:dream_fruit_kings", "#minecraft:eggs"}
+for crop in (*ga.CROPS, "baked_potato"):
+    KNOWN_TAG_INGREDIENTS.update((ga.variants(crop), ga.family(crop)))
 
 
 def load(path: Path):
@@ -135,7 +141,7 @@ def main():
 
     # Recipes.
     recipe_files = sorted((DATA / "recipe").glob("*.json"))
-    check(len(recipe_files) == 35, f"expected 35 recipes, found {len(recipe_files)}")
+    check(len(recipe_files) == 54, f"expected 54 recipes, found {len(recipe_files)}")
     recipe_ids = set()
     book_tiers = set()
     for path in recipe_files:
@@ -180,9 +186,28 @@ def main():
             check((enchantment_id, level) in book_tiers,
                   f"missing enchanted book recipe for {enchantment_id} level {level}")
 
+    # Optional recipes must not require Unbound at load time or include valuables.
+    feed_files = sorted((DATA / "recipe/compat/unbound").glob("*.json"))
+    feeds = []
+    for path in feed_files:
+        data = load(path)
+        check(data.get("neoforge:conditions") == [{"type": "neoforge:mod_loaded", "modid": "unbound"}],
+              f"missing Unbound guard in {path.name}")
+        check(data.get("type") == "unbound:oxygen_feed", f"wrong feed type in {path.name}")
+        feeds.extend(data["items"])
+        check(data["oxygen"] % data["rate"] == 0, f"partial final tick in {path.name}")
+    raw = [f"bountyharvest:{kind}_{crop}" for crop in ga.CROPS for kind in ("strange", "bountiful")]
+    check(len(feed_files) == 4 and sorted(feeds) == sorted(raw), "expected one feed per raw variant")
+    for crop in ga.CROPS:
+        tag = load(RES / f"data/c/tags/item/crops/{crop}.json")
+        check(tag == {"values": [ga.variants(crop)]}, f"bad common tag for {crop}")
+        values = load(DATA / f"tags/item/variants/{crop}.json")["values"]
+        check(set(values) == {x for x in raw if x.endswith("_" + crop)}, f"bad variant tag for {crop}")
+
     # Recipe-book advancements.
     advancement_files = sorted((DATA / "advancement/recipes").rglob("*.json"))
-    check(len(advancement_files) == 35, f"expected 35 recipe advancements, found {len(advancement_files)}")
+    check(len(advancement_files) == 54, f"expected 54 recipe advancements, found {len(advancement_files)}")
+    check({p.stem for p in advancement_files} == recipe_ids, "recipe advancement IDs differ")
     for path in advancement_files:
         advancement = load(path)
         recipe_id = path.stem
@@ -196,7 +221,7 @@ def main():
         check(len(ingredients) == 1, f"expected one inventory_changed criterion in {path.name}")
         if ingredients:
             items = ingredients[0].get("conditions", {}).get("items", [])
-            check(len(items) == 1 and items[0].get("items") in KNOWN_ITEMS,
+            check(len(items) == 1 and items[0].get("items") in KNOWN_ITEMS | KNOWN_TAG_INGREDIENTS,
                   f"unknown advancement ingredient in {path.name}")
 
     # Enchantments: definitions exist and use the expected localized description.
@@ -287,7 +312,7 @@ def main():
     print("  blockstates: 13 (8 single-variant + 4 four-part kings + 1 Fruitful Land)")
     small_textures = sum(1 for path in png_files if "mob_effect" not in path.parts)
     print(f"  textures: {len(png_files)} ({small_textures} x 16x16 + {len(png_files) - small_textures} x 18x18 RGBA)")
-    print(f"  recipes: {len(recipe_files)}")
+    print(f"  recipes: {len(recipe_files)} + {len(feed_files)} optional Unbound feeds")
     print(f"  recipe advancements: {len(advancement_files)}")
     print(f"  enchantments: {len(enchantment_files)}")
     print(f"  lang keys: zh_cn={len(zh)}, en_us={len(en)} (identical sets)")
