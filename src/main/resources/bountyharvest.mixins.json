@@ -4,7 +4,8 @@
   "package": "com.bountyharvest.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "CropBlockMixin"
+    "CropBlockMixin",
+    "EquineFeedMixin"
   ],
   "injectors": {
     "defaultRequire": 1

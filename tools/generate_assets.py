@@ -231,9 +231,22 @@ def generate_crop_compat():
         if crop in CROPS:
             write_json(RES / f"data/c/tags/item/crops/{crop}.json", {"values": [variants(crop)]})
 
-    for animal, crops in {"pig": CROPS[:3], "rabbit": ("carrot",), "cow": ("wheat",),
-                          "sheep": ("wheat",), "goat": ("wheat",)}.items():
-        write_json(RES / f"data/minecraft/tags/item/{animal}_food.json",
+    write_json(DATA / "tags/item/variants/golden_carrot.json",
+               {"values": [f"{NS}:{kind}_golden_carrot" for kind in ("strange", "bountiful")]})
+
+    # Feeding and temptation differ: raw carrots/wheat don't lure horses, only hay lures llamas.
+    animal_tags = {
+        "pig_food": CROPS[:3],
+        "rabbit_food": ("carrot", "golden_carrot"),
+        "cow_food": ("wheat",),
+        "sheep_food": ("wheat",),
+        "goat_food": ("wheat",),
+        "horse_food": ("wheat", "carrot", "golden_carrot"),
+        "horse_tempt_items": ("golden_carrot",),
+        "llama_food": ("wheat",),
+    }
+    for tag, crops in animal_tags.items():
+        write_json(RES / f"data/minecraft/tags/item/{tag}.json",
                    {"values": [variants(crop) for crop in crops]})
 
     # Unbound prefers exact IDs over the generic #c:crops feed. Rate also scales power.

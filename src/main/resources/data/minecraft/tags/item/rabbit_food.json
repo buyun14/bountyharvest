@@ -1,5 +1,6 @@
 {
   "values": [
-    "#bountyharvest:variants/carrot"
+    "#bountyharvest:variants/carrot",
+    "#bountyharvest:variants/golden_carrot"
   ]
 }

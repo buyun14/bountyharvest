@@ -36,12 +36,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.food.FoodProperties;
@@ -193,6 +196,7 @@ public final class ModGameTests {
                 clearPlot();
                 testFoodComponentsAndRecipes();
                 testCropCompatibility();
+                testAnimalFeeding();
                 testRuntimeBalance();
             } finally {
                 restore.forEach(Runnable::run);
@@ -893,6 +897,94 @@ public final class ModGameTests {
                 player.getInventory().clearContent();
                 player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
             }
+        }
+
+        private void testAnimalFeeding() {
+            for (var crop : CropFamily.values()) {
+                Item original = crop == CropFamily.WHEAT ? Items.WHEAT : crop.vanillaSeed();
+                if (crop == CropFamily.BEETROOT) original = Items.BEETROOT;
+                checkFeedTags(original, crop.produce(VariantKind.STRANGE).get(), crop.produce(VariantKind.BOUNTIFUL).get());
+            }
+            checkFeedTags(Items.GOLDEN_CARROT, ModItems.STRANGE_GOLDEN_CARROT.get(), ModItems.BOUNTIFUL_GOLDEN_CARROT.get());
+
+            FakePlayer player = freshPlayer();
+            var pos = new BlockPos(4, 2, 4);
+            for (var type : List.of(EntityTypes.HORSE, EntityTypes.DONKEY, EntityTypes.MULE,
+                    EntityTypes.LLAMA, EntityTypes.TRADER_LLAMA)) {
+                AbstractHorse animal = helper.spawn(type, pos);
+                try {
+                    animal.setTamed(true);
+                    animal.setAge(0);
+                    boolean llama = type == EntityTypes.LLAMA || type == EntityTypes.TRADER_LLAMA;
+                    for (Item wheat : List.of(Items.WHEAT, ModItems.STRANGE_WHEAT.get(), ModItems.BOUNTIFUL_WHEAT.get())) {
+                        checkFeed(player, animal, wheat, 2, false);
+                    }
+                    for (Item carrot : List.of(ModItems.STRANGE_CARROT.get(), ModItems.BOUNTIFUL_CARROT.get(),
+                            ModItems.STRANGE_GOLDEN_CARROT.get(), ModItems.BOUNTIFUL_GOLDEN_CARROT.get())) {
+                        boolean golden = carrot == ModItems.STRANGE_GOLDEN_CARROT.get()
+                                || carrot == ModItems.BOUNTIFUL_GOLDEN_CARROT.get();
+                        if (llama) {
+                            helper.assertTrue(!animal.isFood(new ItemStack(carrot)), "Llamas must reject " + carrot);
+                        } else {
+                            checkFeed(player, animal, carrot, golden ? 4 : 3, golden);
+                        }
+                    }
+                    animal.resetLove();
+                    animal.setHealth(animal.getMaxHealth());
+                    ItemStack wheat = new ItemStack(ModItems.BOUNTIFUL_WHEAT.get(), 2);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, wheat);
+                    player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    helper.assertTrue(wheat.getCount() == 2, "Healthy tame adult should not waste wheat");
+                    animal.setAge(-6000);
+                    player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    helper.assertTrue(wheat.getCount() == 1 && animal.getAge() == -6000 + (llama ? 200 : 400),
+                            "Wheat should accelerate growth for " + type);
+                    helper.assertTrue(!animal.isFood(new ItemStack(ModItems.DREAM_CARROT_KING.get()))
+                                    && !animal.isFood(new ItemStack(ModItems.STRANGE_CARROT_PLANT.get())),
+                            "Whole plants and Dream Kings must not be animal feed");
+                } finally {
+                    animal.discard();
+                }
+            }
+            var rabbit = helper.spawn(EntityTypes.RABBIT, pos);
+            try {
+                for (Item carrot : List.of(ModItems.STRANGE_GOLDEN_CARROT.get(), ModItems.BOUNTIFUL_GOLDEN_CARROT.get())) {
+                    rabbit.setAge(0);
+                    rabbit.resetLove();
+                    var stack = new ItemStack(carrot, 2);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                    player.interactOn(rabbit, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    helper.assertTrue(rabbit.isInLove() && stack.getCount() == 1, "Rabbit should accept " + carrot);
+                }
+            } finally {
+                rabbit.discard();
+            }
+        }
+
+        private void checkFeedTags(Item original, Item... variants) {
+            var base = new ItemStack(original);
+            for (Item variant : variants) {
+                var stack = new ItemStack(variant);
+                for (var tag : List.of(ItemTags.PIG_FOOD, ItemTags.RABBIT_FOOD, ItemTags.COW_FOOD, ItemTags.SHEEP_FOOD,
+                        ItemTags.GOAT_FOOD, ItemTags.HORSE_FOOD, ItemTags.HORSE_TEMPT_ITEMS, ItemTags.LLAMA_FOOD,
+                        ItemTags.LLAMA_TEMPT_ITEMS)) {
+                    helper.assertTrue(base.is(tag) == stack.is(tag), "Unexpected " + tag + " membership for " + variant);
+                }
+            }
+        }
+
+        private void checkFeed(FakePlayer player, AbstractHorse animal, Item item, int heal, boolean love) {
+            animal.resetLove();
+            animal.setHealth(2);
+            var food = new ItemStack(item, 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, food);
+            String context = animal.getType() + " eating " + item;
+            helper.assertTrue(animal.isFood(food), "Food tag missing for " + context);
+            var result = player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(result.consumesAction() && food.is(item) && food.getCount() == 1,
+                    "Expected one item consumed for " + context);
+            helper.assertTrue(animal.getHealth() == 2 + heal && animal.isInLove() == love,
+                    "Unexpected healing or love state for " + context);
         }
 
         private void testCropCompatibility() {
