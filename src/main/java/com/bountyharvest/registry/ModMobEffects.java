@@ -11,9 +11,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Crimson Rush: the stacking bow-hit buff. Its movement-speed modifier is
- * 3% of base speed per level (MobEffect scales the template amount by
- * amplifier + 1). The same amplifier also feeds the bow's charge bonus.
+ * Custom visible HUD effects. Attribute-template amounts are scaled by
+ * (amplifier + 1) by the vanilla MobEffect implementation.
  */
 public final class ModMobEffects {
     public static final DeferredRegister<MobEffect> MOB_EFFECTS =
@@ -27,6 +26,20 @@ public final class ModMobEffects {
                             Identifier.fromNamespaceAndPath(BountyHarvest.MOD_ID, "crimson_rush"),
                             0.03D,
                             AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+
+    /**
+     * Sweetroot Bulwark's shield: one extra absorption point (0.5 heart) per
+     * total enchantment level. HarvestEvents refreshes absorption to the new
+     * maximum every 30 seconds.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> SWEETROOT_WARD =
+            MOB_EFFECTS.register("sweetroot_ward", () -> new MobEffect(MobEffectCategory.BENEFICIAL, 0xD68B3F) {
+                    }
+                    .addAttributeModifier(
+                            Attributes.MAX_ABSORPTION,
+                            Identifier.fromNamespaceAndPath(BountyHarvest.MOD_ID, "sweetroot_ward"),
+                            1.0D,
+                            AttributeModifier.Operation.ADD_VALUE));
 
     private ModMobEffects() {
     }

@@ -1,11 +1,56 @@
 # 验证记录
 
+## 2.6.1
+
+- 合并 2.6.0 与远端 2.5.1，沿用 2.6.0 的本地缓存构建环境。已核对 JAR 中的资源、版本号和通知类，静态校验覆盖 67 张材质与 107 个双语键。
+- 9 项单元测试通过。独立环境下 2 项必测 GameTest 均报告通过，包括新版甜根壁垒等级、时长、补满和卸装，以及手记查田、果王移栽与护符切换。保存区块时停滞，手动结束测试服，Gradle 游戏测试任务未正常退出。本次未复测图形客户端和 Unbound 联机环境。
+
 ## 2.6.0
 
 - Java 25、NeoForge 26.3.0.119。使用缓存的 ModDevGradle 2.0.150 与同版预构建 Minecraft 依赖，项目继续声明 2.0.151。构建 JAR 成功，逐字节核对 326 个资源，106 个中英文键及新增消息参数校验通过。
 - MutationOddsTest 9 项通过。新增断言覆盖各单株结果的果王概率加权、奇异与丰硕总权重超限时的截断。
 - 独立加载及同时加载 Unbound 0.18.2、GeckoLib 5.5.7，均报告 2 项必测 GameTest 通过。新增断言涵盖查田不改变作物与预报果王、正常阅读分支、果王第四格受阻时不消耗物品、重复护符及副手切换。联动测试继续核对八种产氧量和速率。
 - 测试通过后停在保存测试世界区块阶段，手动停止了测试进程，因此 Gradle 的 runGameTestServer 任务未正常退出。没有测试图形客户端显示、多人通知时序、第三方领地模组或大规模农场性能。
+
+## 2.5.1
+
+验证日期：2026-12-21（Asia/Shanghai）
+
+本版以 GitHub 最新 `main`（`723707a`，含协作者 2.5.0 的变体混合合成、甜菜汤与 Unbound 生物反应器支持）为基线，只在该基线上重新应用甜根壁垒护盾规则：
+
+- 护盾量改为**当前穿戴的四件盔甲上的附魔等级直接相加**，不再按平均等级改变持续时间；每 1 总等级提供 **1 点伤害吸收**，即 0.5 颗心。单件 I 级 = 0.5 颗心；头盔 I + 胸甲 III = 4 级 = 2 颗心；四件 III = 12 级 = 6 颗心。
+- 效果固定持续 **30 秒（600 tick）**；每 30 秒移除并重新施加，按当前总等级刷新护盾上限并把吸收值补满。等级只决定护盾量，不再决定或平均持续时间。总等级为 0 时，下一次刷新会移除护盾。
+- 实现为独立可见状态效果 `bountyharvest:sweetroot_ward`（甜根壁垒），其 `MAX_ABSORPTION` 每级 +1 点；刷新时把吸收值设为当前最大吸收值。更新了 18×18 图标、状态名称文案、丰穗手记的胡萝卜附魔页、README 和本记录。
+
+验证命令与结果：
+
+```text
+gradle --init-script tools/neoforge-mirror.init.gradle build --console=plain --no-configuration-cache --no-watch-fs
+> Task :runJUnit
+[         7 tests successful      ]
+[         0 tests failed          ]
+BUILD SUCCESSFUL in 28s
+
+gradle --init-script tools/neoforge-mirror.init.gradle runGameTestServer --console=plain --no-configuration-cache --no-watch-fs
+========= 2 GAME TESTS COMPLETE IN 1.131 s ======================
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 21s
+```
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `bountyharvest-2.5.1-neoforge-26.3.jar` |
+| 大小 | 259,206 字节 |
+| SHA-256 | `5D00B8A2BA86B444E14FD99A38416E568BF3171A4902B96A936F3FC97219AE85` |
+| jar 条目总数 / class 文件 | 426 / 46 |
+| 模组贴图 | 67 张：65 张 16×16 + 2 张 18×18 MobEffect 图标 |
+| 物品定义 / 方块状态 | 39 / 13 |
+| 配方 / 解锁进度 / 自定义附魔 | 54（另有 4 条可选 Unbound 条件配方） / 54 / 4 |
+| 中英文语言键 | 各 97 个，键集合一致 |
+
+`tools/validate_resources.py` 通过。`testBulwarkShield` 断言单件 I 级 → amplifier 0、600 tick、吸收值 1.0（0.5 颗心）；消耗到 0.25 后刷新补回 1.0；头盔 I + 胸甲 III → amplifier 3、600 tick、吸收值 4.0（2 颗心）；四件 III → amplifier 11、600 tick、吸收值 12.0（6 颗心）；解除全部装备并刷新 → 效果消失、吸收值归零。2.4.0 的吸血/甜根疾势测试、2.5.0 的配方/食物/混合合成测试、护符与手记测试也随本次 GameTest 一并通过。
+
+限制：本次在没有安装 Unbound 的环境运行 GameTest，2.5.0 的 Unbound 可选兼容测试未在本次运行（其 4 条可选配方由静态校验确认存在）；没有在图形客户端手动验证新状态图标/护盾条的 HUD 显示；每 30 秒刷新通过直接调用 `grantShield` 验证，未实际等待 600 tick。2.4.0 历史记录中的旧护盾数值是旧版本行为。与 GitHub 远程保持一致后，2.5.0 的协作者记录仍保留在下方。
 
 ## 2.5.0
 

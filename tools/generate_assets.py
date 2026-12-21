@@ -612,6 +612,7 @@ def generate_lang():
         "enchantment.bountyharvest.crimson_draw": "甜根劲弦",
         "enchantment.bountyharvest.golden_harvest": "丰穗之触",
         "effect.bountyharvest.crimson_rush": "甜根疾势",
+        "effect.bountyharvest.sweetroot_ward": "甜根壁垒",
     }
     en = {
         "message.bountyharvest.summary": "Nearby mutations · %s Strange · %s Bountiful",
@@ -679,6 +680,7 @@ def generate_lang():
         "enchantment.bountyharvest.crimson_draw": "Crimson Draw",
         "enchantment.bountyharvest.golden_harvest": "Golden Harvest",
         "effect.bountyharvest.crimson_rush": "Crimson Rush",
+        "effect.bountyharvest.sweetroot_ward": "Sweetroot Bulwark",
     }
     for lang, mapping, names in (("zh_cn", zh, item_names("zh_cn")), ("en_us", en, item_names("en_us"))):
         for item_id, name in names.items():

@@ -307,6 +307,24 @@ def crimson_rush_icon():
     return img
 
 
+def sweetroot_ward_icon():
+    """18x18 HUD icon for the armor's periodic absorption shield."""
+    img = Image.new("RGBA", (18, 18), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Dark-rimmed golden shield with a rounded, root-like silhouette.
+    d.polygon([(9, 1), (16, 4), (16, 9), (14, 13), (9, 17), (4, 13), (2, 9), (2, 4)], fill="#3b2118")
+    d.polygon([(9, 3), (14, 5), (14, 8), (12, 12), (9, 15), (6, 12), (4, 8), (4, 5)], fill="#c45a3c")
+    d.polygon([(9, 3), (14, 5), (14, 8), (9, 10), (4, 8), (4, 5)], fill="#f0a24b")
+    # A pale root with green sprout at the top, drawn inside the shield.
+    d.line((9, 6, 9, 12), fill="#7c3b24", width=2)
+    d.line((9, 7, 9, 11), fill="#ffe6a6", width=1)
+    d.polygon([(9, 7), (5, 4), (8, 6)], fill="#a7db65")
+    d.polygon([(9, 7), (13, 4), (10, 6)], fill="#64a94b")
+    d.point((9, 13), fill="#fff4c9")
+    d.point((11, 10), fill="#ffe6a6")
+    return img
+
+
 def save(img: Image.Image, directory: Path, name: str):
     directory.mkdir(parents=True, exist_ok=True)
     img.save(directory / f"{name}.png")
@@ -361,7 +379,10 @@ def main():
 
     for name, img in {**items, **plant_items}.items():
         save(img, ITEM_TEX, name)
-    effect_icons = {"crimson_rush": crimson_rush_icon()}
+    effect_icons = {
+        "crimson_rush": crimson_rush_icon(),
+        "sweetroot_ward": sweetroot_ward_icon(),
+    }
     for name, img in effect_icons.items():
         save(img, MOB_EFFECT_TEX, name)
 

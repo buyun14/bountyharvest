@@ -170,6 +170,7 @@ public final class ModGameTests {
                 clearPlot();
                 testCharmToggleAndInventoryUse();
                 testSwordAndBowEffects();
+                testBulwarkShield();
                 testGuideBookUnlocksPages();
                 clearPlot();
                 testFoodComponentsAndRecipes();
@@ -582,17 +583,6 @@ public final class ModGameTests {
                             && !harvest.value().canEnchant(new ItemStack(Items.DIAMOND_AXE)),
                     "Golden Harvest should target pickaxes only");
 
-            for (var piece : List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE,
-                    Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS)) {
-                var armor = new ItemStack(piece);
-                EnchantmentHelper.updateEnchantments(armor, mutable -> mutable.set(bulwark, 3));
-                player.setItemSlot(player.getEquipmentSlotForItem(armor), armor);
-            }
-            HarvestEvents.grantShield(player);
-            helper.assertTrue(hasEffect(player, MobEffects.ABSORPTION, 3)
-                            && player.getEffect(MobEffects.ABSORPTION).getDuration() == 240
-                            && player.getAbsorptionAmount() == 16,
-                    "Four Bulwark III pieces should give eight hearts for twelve seconds");
             player.removeAllEffects();
             player.getInventory().clearContent();
 
@@ -669,6 +659,71 @@ public final class ModGameTests {
             }
             helper.assertTrue(lowStacks == 2, "Crimson Draw I should cap Crimson Rush at two stacks");
             player.removeAllEffects();
+        }
+
+        private void testBulwarkShield() {
+            FakePlayer player = freshPlayer();
+            List<EquipmentSlot> armorSlots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                    EquipmentSlot.LEGS, EquipmentSlot.FEET);
+            List<Item> armorItems = List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE,
+                    Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
+            for (EquipmentSlot slot : armorSlots) {
+                player.setItemSlot(slot, ItemStack.EMPTY);
+            }
+            var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var bulwark = enchantments.getOrThrow(ModEnchantments.SWEETROOT_BULWARK);
+
+            // One armor piece at level I: 0.5 heart (1 absorption point), fixed 30s.
+            ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
+            EnchantmentHelper.updateEnchantments(helmet, mutable -> mutable.set(bulwark, 1));
+            player.setItemSlot(EquipmentSlot.HEAD, helmet);
+            HarvestEvents.grantShield(player);
+            MobEffectInstance ward = player.getEffect(ModMobEffects.SWEETROOT_WARD);
+            helper.assertTrue(ward != null && ward.getAmplifier() == 0
+                            && ward.getDuration() == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                    "One level of Sweetroot Bulwark should give a 30-second shield");
+            helper.assertTrue(Math.abs(player.getAbsorptionAmount() - 1.0F) < 0.001F,
+                    "Level I should give 0.5 heart (1 absorption point), got " + player.getAbsorptionAmount());
+
+            player.setAbsorptionAmount(0.25F);
+            HarvestEvents.grantShield(player);
+            helper.assertTrue(Math.abs(player.getAbsorptionAmount() - 1.0F) < 0.001F,
+                    "The 30-second refresh should refill the shield");
+            helper.assertTrue(player.getEffect(ModMobEffects.SWEETROOT_WARD).getDuration()
+                            == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                    "Refreshing should keep the duration fixed at 30 seconds");
+
+            // Mixed levels add: helmet I + chest III = 4 levels => 2 hearts, still 30s.
+            ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
+            EnchantmentHelper.updateEnchantments(chest, mutable -> mutable.set(bulwark, 3));
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            HarvestEvents.grantShield(player);
+            helper.assertTrue(player.getEffect(ModMobEffects.SWEETROOT_WARD).getAmplifier() == 3
+                            && Math.abs(player.getAbsorptionAmount() - 4.0F) < 0.001F
+                            && player.getEffect(ModMobEffects.SWEETROOT_WARD).getDuration()
+                            == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                    "Mixed armor levels should add up to 2 hearts with the same 30-second duration");
+
+            // Four level III pieces = 12 levels => 6 hearts, still a 30-second effect.
+            for (int i = 0; i < armorItems.size(); i++) {
+                ItemStack armor = new ItemStack(armorItems.get(i));
+                EnchantmentHelper.updateEnchantments(armor, mutable -> mutable.set(bulwark, 3));
+                player.setItemSlot(armorSlots.get(i), armor);
+            }
+            HarvestEvents.grantShield(player);
+            ward = player.getEffect(ModMobEffects.SWEETROOT_WARD);
+            helper.assertTrue(ward != null && ward.getAmplifier() == 11
+                            && ward.getDuration() == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS
+                            && Math.abs(player.getAbsorptionAmount() - 12.0F) < 0.001F,
+                    "Four Bulwark III pieces should give 12 levels = 6 hearts for 30 seconds");
+
+            for (EquipmentSlot slot : armorSlots) {
+                player.setItemSlot(slot, ItemStack.EMPTY);
+            }
+            HarvestEvents.grantShield(player);
+            helper.assertTrue(player.getEffect(ModMobEffects.SWEETROOT_WARD) == null
+                            && player.getAbsorptionAmount() == 0.0F,
+                    "Removing all armor and refreshing should remove the shield and ward");
         }
 
         private void testGuideBookUnlocksPages() {
