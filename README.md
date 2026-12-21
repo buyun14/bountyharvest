@@ -2,13 +2,14 @@
 
 一个适用于 **Minecraft Java Edition 26.3** 的 **NeoForge** 种田扩展模组。它把“成熟的一刻”变成一次小小的开奖：混种会唤醒奇异植株，密集连作会养出丰硕植株，而当同一片 2×2 田里同时出现奇异与丰硕时，四株作物可能合而为一，长成果王。
 
-> 版本：2.6.1\
+> 版本：2.7.0\
 > 游戏：Minecraft Java Edition 26.3  
 > 加载器：NeoForge 26.3.0.119+  
 > 工具链：Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151  
 > 许可：MIT  
 > 所有贴图均为本项目原创像素画；没有使用《星布谷地》或《我的世界》原版贴图资源。
 
+> **2.7.0 更新**　护符、附魔、食物、通知与 Unbound 产氧新增 [35 项配置](docs/balance.md)，保留原有 9 项和默认平衡。下文数值均按默认配置说明。\
 > **2.6.1 更新**：合入 2.5.1 的甜根壁垒重制与独立护盾图标，保留 2.6.0 的查田、通知和护符改进。\
 > **2.6.0 更新**：丰穗手记可查田，变异消息合并显示，移栽果王会提示问题坐标，护符新增续航估算与同类切换。\
 > **2.5.1 更新**：**甜根壁垒**简化为固定 30 秒护盾：当前穿戴的四件盔甲上的附魔等级相加，每级提供 **0.5 颗心**护盾；每 30 秒刷新补满，不再按平均等级改变持续时间。\
@@ -26,7 +27,7 @@
 ## 安装
 
 1. 安装 **Minecraft Java Edition 26.3** 与 **NeoForge 26.3.0.119 或更高的 26.3 版本**。
-2. 将构建好的 `bountyharvest-2.6.1.jar` 放入实例的 `mods/` 文件夹。
+2. 将构建好的 `bountyharvest-2.7.0.jar` 放入实例的 `mods/` 文件夹。
 3. 多人游戏中，服务端和所有客户端都需要安装本模组（新增方块、物品与同步配置）。
 
 打包版的 JAR 在 release 目录。已发布版本可从 [GitHub Releases](https://github.com/buyun14/bountyharvest/releases/latest) 下载适用于 NeoForge 26.3 的 JAR 文件。
@@ -367,7 +368,30 @@ D B D
 
 ### 10. 配置项
 
-配置由 NeoForge 的同步配置系统管理（类型 `SYNCED`，游戏目录下 `config/bountyharvest-synced.toml`），修改后服务端与客户端会同步数值。概率范围均为 `0.0`–`1.0`，路径前缀为 `mutation` 和 `fruitful_land`。
+单人游戏编辑实例目录下的 `config/bountyharvest-synced.toml`，多人游戏由服主管理同名文件。NeoForge 使用 `SYNCED` 将规则同步给客户端。从 2.6.1 升级时保留原文件，首次启动会自动补齐缺少的键。
+
+[查看新增的 35 项配置、范围和单位](docs/balance.md)。下例将护符限制为两枚、每分钟消耗一点耐久，将食物效果时间减半，并提高奇异小麦产氧。修改已有分组内的对应行即可，重复写入同名分组会使 TOML 无法解析。
+
+```toml
+[charm]
+maxActiveCharms = 2
+durabilityDrainSeconds = 60
+
+[food]
+durationMultiplier = 0.5
+
+[compat]
+strangeWheatOxygen = 333
+```
+
+- **重启服务端生效**的 8 项包括 `compat` 下的 6 项及 `enchantment.swordDamageMultiplier`、`enchantment.bowDamageMultiplier`。单人游戏退出世界后重新进入。倍率只影响附魔额外伤害。内置数据包仅覆盖改过的配方或附魔，其他数据包若覆盖同名文件则以加载优先级为准。Unbound 仍为可选依赖。
+- **其余配置**在 NeoForge 重新加载配置后用于后续操作。已获得的效果按原时长消退或等待刷新。重新打开手记可查看更新后的附魔数值。概率以小数填写，例如 `0.05` 代表 5%。
+- **护符**降低激活上限后会按物品栏顺序保留，副手排在最后，超额护符自动关闭。降低耐久上限不会清除已损耗值，损耗达到新上限的护符可能在下次扣耐久时损坏。刷新间隔大于效果时长会出现空档。
+- **食物**倍率作用于本模组的 18 种食物，已有物品在下次进食时读取配置，剩余物品可继续堆叠。原版甜菜汤的配方效果独立。第三方界面若只读取注册时的食物组件，可能仍显示默认值。
+
+#### 原有 9 项配置
+
+前 7 项位于 `[mutation]`，最后 2 项位于 `[fruitful_land]`。概率范围均为 `0.0`–`1.0`。
 
 | 键 | 默认 | 含义 |
 |---|---:|---|
@@ -377,7 +401,7 @@ D B D
 | `bountifulNeighborBonus` | 0.03 | 周围八格每多一株同类植株，丰硕概率增加 |
 | `kingBaseChance` | 0.10 | 2×2 中至少一株奇异、一株丰硕时的果王基础概率 |
 | `kingBalanceBonus` | 0.05 | 每一对额外的奇异/丰硕配对增加的概率（默认 2+2 时为 +5%） |
-| `announceMutations` | true | 变体出现时是否给 24 格内的玩家发送动作栏提示 |
+| `announceMutations` | true | 变体出现时是否给播报半径内的玩家（默认 24 格）发送动作栏提示 |
 | `fruitful_land.strangeBonus` | 0.04 | 正上方为丰饶土地的作物，奇异概率额外增加的百分点 |
 | `fruitful_land.bountifulBonus` | 0.04 | 正上方为丰饶土地的作物，丰硕概率额外增加的百分点 |
 
@@ -419,7 +443,7 @@ $env:JAVA_HOME = "C:\path\to\jdk-25"
 .\gradlew.bat build
 ```
 
-Linux/macOS 使用 `./gradlew build`。构建产物在 `build/libs/bountyharvest-2.6.1.jar`（不带 `-sources` 的 jar）。
+Linux/macOS 使用 `./gradlew build`。构建产物在 `build/libs/bountyharvest-2.7.0.jar`（不带 `-sources` 的 jar）。
 
 关于 26.3 构建的两个实际注意事项：
 
@@ -454,8 +478,11 @@ GameTest（`bountyharvest:full_mechanics`）在一次测试里依次验证（2.5
 11. 丰穗手记：初始记录 0/4，生成 3 页通用内容；向背包加入胡萝卜和甜菜根后 `GuideKnowledge.discover` 记录这两科并生成 13 页，未获得的土豆/小麦不出现其书页；加入土豆后为 18 页；英文页面按 `en_us` 生成且不混入中文页；再加入梦幻小麦果王后小麦页被记录。书页内容只由记录生成，配方管理器中的基础配方全部在此前就已加载。
 12. 2.4.0 附魔效果：淀粉重击 III 在 10 点实际生命伤害下回复 1.6 生命，没有附魔的剑不回血；甜根疾势在弓 III 时叠到 4 层后不再增加，移动速度属性提高 12%，`ArrowLooseEvent` 将 4 tick 的蓄力变为 20 tick（满弓）；弓 I 时最多 2 层。甜根疾势的 18×18 效果图标与中英文名称也纳入静态校验。
 13. 2.5.1 甜根壁垒：单件 I 级给予 1 点伤害吸收（0.5 颗心）、持续 600 tick；补满测试将 0.25 点吸收恢复到 1 点；头盔 I + 胸甲 III 合计 4 级给予 4 点吸收（2 颗心）；四件 III 合计 12 级给予 12 点吸收（6 颗心），三种情况的持续时间始终是 600 tick。移除全部附魔盔甲并刷新后护盾消失。
+14. 2.7.0 自定义数值覆盖护符上限与耐久、已有食物堆叠和进食、护盾与疾势属性、手记显示及剑弓额外伤害。安装 Unbound 时还会逐种读取生物反应器中的产氧量和速率。
 
 ### 重新生成资源
+
+修改新增配置的默认值、范围或双语说明时，编辑 `tools/balance.py`，再运行 `python tools/generate_assets.py` 和 `python tools/validate_resources.py`。生成器将同时更新 `Balance.java`、语言文件和 `docs/balance.md`。
 
 ```powershell
 python tools/generate_textures.py       # 贴图 + docs/preview 预览

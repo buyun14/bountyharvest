@@ -45,6 +45,9 @@ def main():
         if not condition:
             errors.append(message)
 
+    for path, expected in ga.balance.outputs().items():
+        check(path.exists() and path.read_text(encoding="utf-8") == expected, f"stale generated {path.name}")
+
     # Item definitions -> item models -> item textures.
     for item_id in ga.ALL_ITEMS:
         definition_path = ASSETS / "items" / f"{item_id}.json"
@@ -263,6 +266,9 @@ def main():
     # Languages: identical key sets, item/block names and gameplay text present in both.
     zh = load(ASSETS / "lang/zh_cn.json")
     en = load(ASSETS / "lang/en_us.json")
+    for locale, texts in (("zh_cn", zh), ("en_us", en)):
+        for key, expected in ga.balance.labels(locale).items():
+            check(texts.get(key) == expected, f"stale config label {locale}: {key}")
     check(set(zh) == set(en), "zh_cn and en_us key sets differ")
     for item_id in ga.ALL_ITEMS:
         prefix = "block" if item_id in ga.BLOCK_ITEM_IDS else "item"
@@ -300,9 +306,10 @@ def main():
         "tooltip.bountyharvest.wheat.strange", "tooltip.bountyharvest.wheat.bountiful",
     ]
     # Dynamic feedback needs exactly the arguments supplied by its Java call site.
-    messages = {"field": 6, "forecast": 4, "settled": 1, "summary": 2, "charm.low": 1,
+    messages = {"field": 6, "forecast": 4, "settled": 1, "summary": 2, "charm.low": 2, "charm.limit": 1,
                 "place.soil": 3, "place.blocked": 3, "place.bounds": 3, "place.denied": 3}
     formats = {f"message.bountyharvest.{name}": count for name, count in messages.items()}
+    formats["tooltip.bountyharvest.charm.equip"] = 2
     formats["tooltip.bountyharvest.charm.time"] = 4
     for key, count in formats.items():
         for locale, translations in (("zh_cn", zh), ("en_us", en)):

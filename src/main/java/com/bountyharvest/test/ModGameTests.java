@@ -1,5 +1,7 @@
 package com.bountyharvest.test;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.BountyHarvest;
 import com.bountyharvest.accessory.CharmRuntime;
 import com.bountyharvest.block.KingPlantBlock;
@@ -56,6 +58,8 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.effects.AddValue;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -73,6 +77,7 @@ import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 
+import net.neoforged.neoforge.common.ModConfigSpec;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -151,7 +156,20 @@ public final class ModGameTests {
         }
 
         private void runAll() {
+            List<Runnable> restore = new ArrayList<>();
             try {
+                // Run default assertions independently of the host's runtime settings.
+                // Leave registry and recipe settings intact to test the loaded data.
+                for (var group : BountyConfig.SPEC.getValues().valueMap().values()) {
+                    if (group instanceof com.electronwill.nightconfig.core.UnmodifiableConfig section) {
+                        for (var entry : section.valueMap().values()) {
+                            if (entry instanceof ModConfigSpec.ConfigValue<?> option
+                                    && option.getSpec().restartType() == ModConfigSpec.RestartType.NONE) {
+                                useDefault(option, restore);
+                            }
+                        }
+                    }
+                }
                 setOdds(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
 
                 testMixedCropStrangeOnMaturation();
@@ -175,8 +193,9 @@ public final class ModGameTests {
                 clearPlot();
                 testFoodComponentsAndRecipes();
                 testCropCompatibility();
+                testRuntimeBalance();
             } finally {
-                restoreDefaultOdds();
+                restore.forEach(Runnable::run);
             }
             helper.succeed();
         }
@@ -194,16 +213,10 @@ public final class ModGameTests {
             BountyConfig.ANNOUNCE_MUTATIONS.set(false);
         }
 
-        private void restoreDefaultOdds() {
-            BountyConfig.STRANGE_BASE_CHANCE.set(0.04D);
-            BountyConfig.STRANGE_DIVERSITY_BONUS.set(0.03D);
-            BountyConfig.BOUNTIFUL_BASE_CHANCE.set(0.04D);
-            BountyConfig.BOUNTIFUL_NEIGHBOR_BONUS.set(0.03D);
-            BountyConfig.KING_BASE_CHANCE.set(0.10D);
-            BountyConfig.KING_BALANCE_BONUS.set(0.05D);
-            BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.set(0.04D);
-            BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.set(0.04D);
-            BountyConfig.ANNOUNCE_MUTATIONS.set(true);
+        private static <T> void useDefault(ModConfigSpec.ConfigValue<T> option, List<Runnable> restore) {
+            T previous = option.get();
+            restore.add(() -> option.set(previous));
+            option.set(option.getDefault());
         }
 
         // ------------------------------------------------------------------
@@ -616,6 +629,13 @@ public final class ModGameTests {
             var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
             var starch = enchantments.getOrThrow(ModEnchantments.STARCH_STRIKE);
 
+            var swordBonus = (AddValue) starch.value().getEffects(EnchantmentEffectComponents.DAMAGE).getFirst().effect();
+            var bowBonus = (AddValue) enchantments.getOrThrow(ModEnchantments.CRIMSON_DRAW).value()
+                    .getEffects(EnchantmentEffectComponents.DAMAGE).getFirst().effect();
+            helper.assertTrue(Math.abs(swordBonus.value().calculate(3) - 1.75 * BALANCE.SWORD_DAMAGE_MULTIPLIER.get()) < 1e-5
+                            && Math.abs(bowBonus.value().calculate(3) - 1.5 * BALANCE.BOW_DAMAGE_MULTIPLIER.get()) < 1e-5,
+                    "Configured weapon damage must be loaded in the enchantment registry");
+
             // Starch Strike III: 16% of the actual health damage is healed back.
             player.setHealth(6.0F);
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
@@ -641,7 +661,7 @@ public final class ModGameTests {
             helper.assertTrue(stacks == 4, "Crimson Draw III should cap Crimson Rush at four stacks");
             MobEffectInstance rush = player.getEffect(ModMobEffects.CRIMSON_RUSH);
             helper.assertTrue(rush != null && rush.getAmplifier() == 3
-                            && rush.getDuration() == HarvestEvents.CRIMSON_STACK_DURATION_TICKS,
+                            && rush.getDuration() == 160,
                     "Four Crimson Rush stacks should be amplifier III with an eight-second duration");
             double expectedSpeed = baseSpeed * (1.0D + 0.03D * 4);
             helper.assertTrue(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - expectedSpeed) < 1e-6D,
@@ -680,7 +700,7 @@ public final class ModGameTests {
             HarvestEvents.grantShield(player);
             MobEffectInstance ward = player.getEffect(ModMobEffects.SWEETROOT_WARD);
             helper.assertTrue(ward != null && ward.getAmplifier() == 0
-                            && ward.getDuration() == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                            && ward.getDuration() == 600,
                     "One level of Sweetroot Bulwark should give a 30-second shield");
             helper.assertTrue(Math.abs(player.getAbsorptionAmount() - 1.0F) < 0.001F,
                     "Level I should give 0.5 heart (1 absorption point), got " + player.getAbsorptionAmount());
@@ -690,7 +710,7 @@ public final class ModGameTests {
             helper.assertTrue(Math.abs(player.getAbsorptionAmount() - 1.0F) < 0.001F,
                     "The 30-second refresh should refill the shield");
             helper.assertTrue(player.getEffect(ModMobEffects.SWEETROOT_WARD).getDuration()
-                            == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                            == 600,
                     "Refreshing should keep the duration fixed at 30 seconds");
 
             // Mixed levels add: helmet I + chest III = 4 levels => 2 hearts, still 30s.
@@ -701,7 +721,7 @@ public final class ModGameTests {
             helper.assertTrue(player.getEffect(ModMobEffects.SWEETROOT_WARD).getAmplifier() == 3
                             && Math.abs(player.getAbsorptionAmount() - 4.0F) < 0.001F
                             && player.getEffect(ModMobEffects.SWEETROOT_WARD).getDuration()
-                            == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS,
+                            == 600,
                     "Mixed armor levels should add up to 2 hearts with the same 30-second duration");
 
             // Four level III pieces = 12 levels => 6 hearts, still a 30-second effect.
@@ -713,7 +733,7 @@ public final class ModGameTests {
             HarvestEvents.grantShield(player);
             ward = player.getEffect(ModMobEffects.SWEETROOT_WARD);
             helper.assertTrue(ward != null && ward.getAmplifier() == 11
-                            && ward.getDuration() == HarvestEvents.SWEETROOT_SHIELD_DURATION_TICKS
+                            && ward.getDuration() == 600
                             && Math.abs(player.getAbsorptionAmount() - 12.0F) < 0.001F,
                     "Four Bulwark III pieces should give 12 levels = 6 hearts for 30 seconds");
 
@@ -804,6 +824,79 @@ public final class ModGameTests {
                     .map(holder -> holder.value().assemble(grid)).orElse(ItemStack.EMPTY);
         }
 
+        private void testRuntimeBalance() {
+            FakePlayer player = freshPlayer();
+            ItemStack meal = new ItemStack(ModItems.STRANGE_CARROT.get(), 2);
+            ItemStack charm = new ItemStack(ModItems.CARROT_CHARM.get());
+            try {
+                BALANCE.MAX_DURABILITY.set(100);
+                BALANCE.LOW_DURABILITY_PERCENT.set(15);
+                BALANCE.MAX_ACTIVE_CHARMS.set(1);
+                BALANCE.EFFECT_SECONDS.set(7);
+                FruitKingCharmItem.setActive(charm, true);
+                player.getInventory().setItem(5, charm);
+                helper.assertTrue(charm.getMaxDamage() == 100 && FruitKingCharmItem.warningThreshold(charm) == 15,
+                        "Existing charms should read configured capacity and warning threshold");
+                helper.assertTrue(!CharmRuntime.prepareActivation(player, new ItemStack(ModItems.WHEAT_CHARM.get()))
+                                && FruitKingCharmItem.isActive(charm), "A full charm limit must preserve the active charm");
+                BALANCE.ALLOW_STACK_SAME_CHARM.set(true);
+                BALANCE.MAX_ACTIVE_CHARMS.set(2);
+                player.getInventory().setItem(6, charm.copy());
+                helper.assertTrue(CharmRuntime.refresh(player) == 2 && player.getEffect(MobEffects.HASTE).getDuration() == 140,
+                        "Duplicate policy and charm duration should be configurable");
+                player.removeAllEffects();
+
+                BALANCE.NUTRITION_MULTIPLIER.set(0.5);
+                BALANCE.SATURATION_MULTIPLIER.set(0.5);
+                BALANCE.DURATION_MULTIPLIER.set(2.0);
+                BALANCE.EFFECT_LEVEL_OFFSET.set(1);
+                player.getFoodData().setFoodLevel(5);
+                player.getFoodData().setSaturation(0);
+                meal.finishUsingItem(level, player);
+                var haste = player.getEffect(MobEffects.HASTE);
+                helper.assertTrue(player.getFoodData().getFoodLevel() == 7
+                                && Math.abs(player.getFoodData().getSaturationLevel() - 1.6F) < 0.001F
+                                && haste != null && haste.getDuration() == 480 && haste.getAmplifier() == 1
+                                && meal.getCount() == 1 && meal.isComponentsPatchEmpty(),
+                        "Food modifiers must affect consumption without changing leftover components");
+                player.removeAllEffects();
+                BALANCE.DURATION_MULTIPLIER.set(0.0);
+                meal.finishUsingItem(level, player);
+                helper.assertTrue(player.getEffect(MobEffects.HASTE) == null, "Zero duration disables food effects");
+
+                BALANCE.SHIELD_HEARTS_PER_LEVEL.set(1.25);
+                BALANCE.SHIELD_DURATION_SECONDS.set(12);
+                var armor = new ItemStack(Items.IRON_HELMET);
+                var ward = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(ModEnchantments.SWEETROOT_BULWARK);
+                EnchantmentHelper.updateEnchantments(armor, mutable -> mutable.set(ward, 2));
+                player.setItemSlot(EquipmentSlot.HEAD, armor);
+                HarvestEvents.grantShield(player);
+                helper.assertTrue(player.getAbsorptionAmount() == 5
+                                && player.getEffect(ModMobEffects.SWEETROOT_WARD).getDuration() == 240,
+                        "Configured shield strength and duration must apply");
+                BALANCE.RUSH_MAX_STACKS.set(1);
+                BALANCE.RUSH_SPEED_PER_STACK.set(0.1);
+                BALANCE.RUSH_CHARGE_TICKS.set(2);
+                double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                HarvestEvents.addCrimsonStack(player, 3);
+                HarvestEvents.addCrimsonStack(player, 3);
+                var shot = new ArrowLooseEvent(player, new ItemStack(Items.BOW), level, 3);
+                HarvestEvents.onArrowLoose(shot);
+                helper.assertTrue(shot.getCharge() == 5 && Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                        - speed * 1.1) < 1e-6, "Configured stack cap, speed and charge must apply");
+                BALANCE.MAX_LIFESTEAL.set(0.07);
+                BALANCE.HARVEST_CHANCE_PER_LEVEL.set(0.5);
+                String book = pagesText(GuidePages.create(GuideKnowledge.ALL_MASK, "zh_cn"));
+                helper.assertTrue(book.contains("7%/7%/7%") && book.contains("50%/100%/100%")
+                                && book.contains("1.25") && !book.contains("{"),
+                        "Guide pages should reflect effective capped values");
+            } finally {
+                player.removeAllEffects();
+                player.getInventory().clearContent();
+                player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            }
+        }
+
         private void testCropCompatibility() {
             Item s = ModItems.STRANGE_WHEAT.get();
             Item b = ModItems.BOUNTIFUL_WHEAT.get();
@@ -841,15 +934,15 @@ public final class ModGameTests {
             }
             boolean unbound = net.neoforged.fml.ModList.get().isLoaded("unbound");
             if (unbound) {
-                checkReactorFeed(s, 210, 6);
-                checkReactorFeed(b, 320, 4);
+                checkReactorFeed(s, BALANCE.STRANGE_WHEAT_OXYGEN.get(), BALANCE.STRANGE_RATE.get());
+                checkReactorFeed(b, BALANCE.BOUNTIFUL_WHEAT_OXYGEN.get(), BALANCE.BOUNTIFUL_RATE.get());
                 for (Item root : List.of(ModItems.STRANGE_POTATO.get(), ModItems.STRANGE_CARROT.get(),
                         ModItems.STRANGE_BEETROOT.get())) {
-                    checkReactorFeed(root, 120, 6);
+                    checkReactorFeed(root, BALANCE.STRANGE_ROOTS_OXYGEN.get(), BALANCE.STRANGE_RATE.get());
                 }
                 for (Item root : List.of(ModItems.BOUNTIFUL_POTATO.get(), ModItems.BOUNTIFUL_CARROT.get(),
                         ModItems.BOUNTIFUL_BEETROOT.get())) {
-                    checkReactorFeed(root, 180, 4);
+                    checkReactorFeed(root, BALANCE.BOUNTIFUL_ROOTS_OXYGEN.get(), BALANCE.BOUNTIFUL_RATE.get());
                 }
             }
             for (String feed : List.of("strange_roots", "bountiful_roots", "strange_wheat", "bountiful_wheat")) {

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import balance
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -555,7 +556,8 @@ def generate_lang():
         "message.bountyharvest.place.denied": "无权在 %s, %s, %s 种植果王",
         "message.bountyharvest.place.soil": "果王需要 2×2 耕地：%s, %s, %s 下方土壤不合适",
         "message.bountyharvest.place.bounds": "果王范围超出边界或区块未加载：%s, %s, %s",
-        "message.bountyharvest.charm.low": "%s 耐久不足 10%%",
+        "message.bountyharvest.charm.low": "%s 耐久已降至 %s%% 或以下",
+        "message.bountyharvest.charm.limit": "最多同时激活 %s 枚护符，请先关闭一枚。",
         "tooltip.bountyharvest.charm.time": "耐久 %s/%s · 基础续航约 %s 分 %s 秒",
         "itemGroup.bountyharvest": "丰穗物语",
         "crop.bountyharvest.carrot": "胡萝卜", "crop.bountyharvest.potato": "土豆",
@@ -579,7 +581,7 @@ def generate_lang():
         "tooltip.bountyharvest.dream_king.hint": "可直接食用，也可制成护符、丰饶土地或附魔书。",
         "tooltip.bountyharvest.charm.active": "状态：已激活（物品栏中生效）",
         "tooltip.bountyharvest.charm.inactive": "状态：已关闭（手持右键开关）",
-        "tooltip.bountyharvest.charm.equip": "右键切换，同类仅一枚生效。携带激活后每 20 秒扣 1 耐久。",
+        "tooltip.bountyharvest.charm.equip": "右键切换，最多同时激活 %s 枚。每 %s 秒扣 1 耐久。",
         "tooltip.bountyharvest.charm.effect": "· %s",
         "tooltip.bountyharvest.charm.enchant": "可附魔耐久与经验修补。",
         "tooltip.bountyharvest.guide.hint": "右键阅读，潜行右键作物查看成熟概率。",
@@ -623,7 +625,8 @@ def generate_lang():
         "message.bountyharvest.place.denied": "No permission to plant at %s, %s, %s",
         "message.bountyharvest.place.soil": "King needs 2×2 farmland. Check soil below %s, %s, %s",
         "message.bountyharvest.place.bounds": "Outside border or unloaded at %s, %s, %s",
-        "message.bountyharvest.charm.low": "%s is below 10%% durability",
+        "message.bountyharvest.charm.low": "%s is at or below %s%% durability",
+        "message.bountyharvest.charm.limit": "Limit of %s active charms. Disable one first.",
         "tooltip.bountyharvest.charm.time": "%s/%s durability · Base runtime ~%s min %s s",
         "itemGroup.bountyharvest": "Bounty Harvest",
         "crop.bountyharvest.carrot": "Carrot", "crop.bountyharvest.potato": "Potato",
@@ -647,7 +650,7 @@ def generate_lang():
         "tooltip.bountyharvest.dream_king.hint": "Eat it directly, or craft it into a charm, Fruitful Land, or an enchanted book.",
         "tooltip.bountyharvest.charm.active": "Status: ACTIVE (works from inventory)",
         "tooltip.bountyharvest.charm.inactive": "Status: OFF (right-click in hand to toggle)",
-        "tooltip.bountyharvest.charm.equip": "Right-click to toggle. One active per crop. Costs 1 durability per 20s.",
+        "tooltip.bountyharvest.charm.equip": "Right-click to toggle. Limit: %s active. Costs 1 durability per %ss.",
         "tooltip.bountyharvest.charm.effect": "· %s",
         "tooltip.bountyharvest.charm.enchant": "Accepts Unbreaking and Mending.",
         "tooltip.bountyharvest.guide.hint": "Right-click to read. Sneak-use on a crop to inspect its odds.",
@@ -686,10 +689,13 @@ def generate_lang():
         for item_id, name in names.items():
             prefix = item_name_key(item_id, lang)
             mapping[f"{prefix}.{NS}.{item_id}"] = name
+        mapping.update(balance.labels(lang))
         write_json(ASSETS / "lang" / f"{lang}.json", mapping)
 
 
 def main():
+    for path, text in balance.outputs().items():
+        path.write_text(text, encoding="utf-8", newline="\n")
     generate_models()
     recipe_ids = generate_recipes()
     generate_tags()

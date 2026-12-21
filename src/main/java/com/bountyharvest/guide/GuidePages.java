@@ -1,5 +1,7 @@
 package com.bountyharvest.guide;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.CropFamily;
 import net.minecraft.network.chat.Component;
@@ -52,12 +54,12 @@ public final class GuidePages {
                             "金胡萝卜：胡萝卜 + 8 金粒围一圈。",
                             "胡萝卜果王护符：梦幻胡萝卜果王 + 4 金粒 + 1 蜜脾。"),
                     page("胡萝卜 · 专属附魔",
-                            "甜根壁垒（附在盔甲上，最高 III）：所有穿戴盔甲的等级相加，每级提供 0.5 颗心护盾。",
-                            "每 30 秒刷新并补满，效果固定持续 30 秒。",
+                            "甜根壁垒（附在盔甲上，最高 III）：所有穿戴盔甲的等级相加，每级提供 {hearts} 颗心护盾。",
+                            "每 {refill} 秒补满，持续 {ward} 秒。",
                             "附魔书：奇异胡萝卜→I；丰硕胡萝卜→II；梦幻果王→III。每次再加 1 本书。"),
                     page("胡萝卜 · 果王护符",
                             "护符效果：急迫 I、夜视 I、跳跃提升 I。",
-                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 20 秒扣 1 点耐久。可附魔耐久、经验修补。"),
+                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 {drain} 秒扣 1 点耐久。可附魔耐久、经验修补。"),
             },
             {
                     page("土豆 · 作用", "主效果：迅捷。",
@@ -70,11 +72,11 @@ public final class GuidePages {
                             "烤土豆：把土豆放进熔炉、烟熏炉或营火。",
                             "土豆果王护符：梦幻土豆果王 + 4 金粒 + 1 蜜脾。"),
                     page("土豆 · 专属附魔",
-                            "淀粉重击（附在剑上，最高 III）：额外近战伤害 +0.75 / +1.25 / +1.75；命中回复实际伤害的 8% / 12% / 16% 生命。",
+                            "淀粉重击（附在剑上，最高 III）：额外近战伤害 +{sword}；命中回复实际伤害的 {heal} 生命。",
                             "附魔书：奇异土豆→I；丰硕土豆→II；梦幻果王→III。每次再加 1 本书。"),
                     page("土豆 · 果王护符",
                             "护符效果：迅捷 I、急迫 I、伤害吸收 I。",
-                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 20 秒扣 1 点耐久。可附魔耐久、经验修补。"),
+                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 {drain} 秒扣 1 点耐久。可附魔耐久、经验修补。"),
             },
             {
                     page("甜菜根 · 作用", "主效果：生命恢复。",
@@ -87,12 +89,12 @@ public final class GuidePages {
                             "烤甜菜根：熔炉、烟熏炉或营火。汤里混入变体可恢复4秒，全用变体则40秒。",
                             "甜菜根果王护符：梦幻甜菜根果王 + 4 金粒 + 1 蜜脾。"),
                     page("甜菜根 · 专属附魔",
-                            "甜根劲弦（附在弓上，最高 III）：命中额外伤害 +0.5 / +1.0 / +1.5。",
-                            "命中叠加甜根疾势：I/II/III 上限 2/3/4 层；每层蓄力 +4 tick、移速 +3%，持续 8 秒。",
+                            "甜根劲弦（附在弓上，最高 III）：命中额外伤害 +{bow}。",
+                            "命中叠加甜根疾势：I/II/III 上限 {stacks} 层；每层蓄力 +{charge} tick、移速 +{speed}，持续 {rush} 秒。",
                             "附魔书：奇异甜菜根→I；丰硕甜菜根→II；梦幻果王→III。每次再加 1 本书。"),
                     page("甜菜根 · 果王护符",
                             "护符效果：生命恢复 I、抗性提升 I、伤害吸收 I。",
-                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 20 秒扣 1 点耐久。可附魔耐久、经验修补。"),
+                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 {drain} 秒扣 1 点耐久。可附魔耐久、经验修补。"),
             },
             {
                     page("小麦 · 作用", "主效果：伤害吸收（来自麦穗做成的面包）。",
@@ -105,11 +107,11 @@ public final class GuidePages {
                             "星辉面包：奇异麦穗 ×3 横放。丰穗面包：丰硕麦穗 ×3 横放。混用则做出普通面包。",
                             "小麦果王护符：梦幻小麦果王 + 4 金粒 + 1 蜜脾。"),
                     page("小麦 · 专属附魔",
-                            "丰穗之触（附在镐上，最高 III）：开采矿石有5%/10%/15%几率额外掉落1份普通作物。精准采集无效。",
+                            "丰穗之触（附在镐上，最高 III）：开采矿石有{drop}几率额外掉落1份普通作物。精准采集无效。",
                             "附魔书：奇异麦穗→I；丰硕麦穗→II；梦幻小麦果王→III。每次再加 1 本书。"),
                     page("小麦 · 果王护符",
                             "护符效果：伤害吸收 I、生命恢复 I、迅捷 I。",
-                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 20 秒扣 1 点耐久。可附魔耐久、经验修补。"),
+                            "右键手持的护符开关。激活后放在物品栏任何一格即可生效；每 {drain} 秒扣 1 点耐久。可附魔耐久、经验修补。"),
             },
     };
 
@@ -125,11 +127,11 @@ public final class GuidePages {
                             "Golden Carrot: 1 Carrot + 8 Gold Nuggets around it.",
                             "Carrot Charm: 1 Dream Carrot King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Carrot · Enchantment",
-                            "Sweetroot Bulwark (armor, max III): total armor levels x 0.5 heart shield.",
-                            "Refreshes and refills every 30s; effect duration is always 30s.",
+                            "Sweetroot Bulwark (armor, max III): total armor levels x {hearts} hearts.",
+                            "Refreshes and refills every {refill}s; lasts {ward}s.",
                             "Book: Strange Carrot -> I; Bountiful Carrot -> II; Dream King -> III. Add 1 book each time."),
                     page("Carrot · Charm", "Charm: Haste I, Night Vision I, Jump Boost I.",
-                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every 20s. Accepts Unbreaking and Mending."),
+                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
             },
             {
                     page("Potato · Effects", "Primary effect: Speed.",
@@ -142,10 +144,10 @@ public final class GuidePages {
                             "Baked Potato: cook a potato in a furnace, smoker or campfire.",
                             "Potato Charm: 1 Dream Potato King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Potato · Enchantment",
-                            "Starch Strike (sword, max III): +0.75 / +1.25 / +1.75 melee damage; heals 8% / 12% / 16% of health damage.",
+                            "Starch Strike (sword, max III): +{sword} melee damage; heals {heal} of health damage.",
                             "Book: Strange Potato -> I; Bountiful Potato -> II; Dream King -> III. Add 1 book each time."),
                     page("Potato · Charm", "Charm: Speed I, Haste I, Absorption I.",
-                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every 20s. Accepts Unbreaking and Mending."),
+                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
             },
             {
                     page("Beetroot · Effects", "Primary effect: Regeneration.",
@@ -158,10 +160,10 @@ public final class GuidePages {
                             "Roast on a fire or in a smoker or furnace. Soup grants Regen for 4s with 1–5 variants, 40s with 6.",
                             "Beetroot Charm: 1 Dream Beetroot King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Beetroot · Enchantment",
-                            "Crimson Draw (bow, max III): +0.5 / +1.0 / +1.5 arrow damage. Hits build Crimson Rush (2/3/4 stacks): +4 charge ticks and +3% speed each, 8s.",
+                            "Crimson Draw (bow, max III): +{bow} arrow damage. Hits build Crimson Rush ({stacks} stacks): +{charge} charge ticks and +{speed} speed each, {rush}s.",
                             "Book: Strange I; Bountiful II; Dream King III (1 book each)."),
                     page("Beetroot · Charm", "Charm: Regeneration I, Resistance I, Absorption I.",
-                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every 20s. Accepts Unbreaking and Mending."),
+                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
             },
             {
                     page("Wheat · Effects", "Primary effect: Absorption (from bread).",
@@ -174,10 +176,10 @@ public final class GuidePages {
                             "Starlight Bread: 3 Strange Wheat Sheaves in a row. Bountiful Loaf: 3 Bountiful Wheat in a row. Mixed rows make plain bread.",
                             "Wheat Charm: 1 Dream Wheat King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Wheat · Enchantment",
-                            "Golden Harvest (pickaxe, max III): Mining ore has a 5/10/15% chance to drop one normal crop. Excludes Silk Touch.",
+                            "Golden Harvest (pickaxe, max III): Mining ore has a {drop} chance to drop one normal crop. Excludes Silk Touch.",
                             "Book: Strange Wheat -> I; Bountiful Wheat -> II; Dream King -> III. Add 1 book each time."),
                     page("Wheat · Charm", "Charm: Absorption I, Regeneration I, Speed I.",
-                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every 20s. Accepts Unbreaking and Mending."),
+                            "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
             },
     };
 
@@ -195,7 +197,7 @@ public final class GuidePages {
         for (CropFamily family : CropFamily.values()) {
             if ((unlockedMask & GuideKnowledge.bit(family)) != 0) {
                 for (String page : (zh ? CROP_PAGES_ZH : CROP_PAGES_EN)[GuideKnowledge.index(family)]) {
-                    texts.add(page);
+                    texts.add(resolve(page));
                 }
             }
         }
@@ -210,6 +212,35 @@ public final class GuidePages {
                 pages,
                 true
         );
+    }
+
+    private static String resolve(String page) {
+        if (!page.contains("{")) return page;
+        return page.replace("{drain}", BALANCE.DURABILITY_DRAIN_SECONDS.get().toString())
+                .replace("{hearts}", number(BALANCE.SHIELD_HEARTS_PER_LEVEL.get()))
+                .replace("{refill}", BALANCE.SHIELD_INTERVAL_SECONDS.get().toString())
+                .replace("{ward}", BALANCE.SHIELD_DURATION_SECONDS.get().toString())
+                .replace("{heal}", tiers(level -> percent(BountyConfig.lifesteal(level))))
+                .replace("{drop}", tiers(level -> percent(BountyConfig.harvestChance(level))))
+                .replace("{stacks}", tiers(level -> Integer.toString(BountyConfig.rushCap(level))))
+                .replace("{speed}", percent(BALANCE.RUSH_SPEED_PER_STACK.get()))
+                .replace("{charge}", BALANCE.RUSH_CHARGE_TICKS.get().toString())
+                .replace("{rush}", BALANCE.RUSH_DURATION_SECONDS.get().toString())
+                .replace("{sword}", tiers(level -> number((0.25 + level * 0.5) * BALANCE.SWORD_DAMAGE_MULTIPLIER.get())))
+                .replace("{bow}", tiers(level -> number(level * 0.5 * BALANCE.BOW_DAMAGE_MULTIPLIER.get())));
+    }
+
+    private static String tiers(java.util.function.IntFunction<String> value) {
+        return String.join("/", value.apply(1), value.apply(2), value.apply(3));
+    }
+
+    private static String number(double value) {
+        return java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString();
+    }
+
+    private static String percent(double value) {
+        return number(value * 100) + "%";
     }
 
     private static String points(double chance) {

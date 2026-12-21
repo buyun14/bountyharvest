@@ -1,5 +1,8 @@
 package com.bountyharvest.enchantment;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
+import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.registry.ModMobEffects;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -30,17 +33,6 @@ public final class HarvestEvents {
     private static final List<EquipmentSlot> ARMOR = List.of(
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
-    /** Crimson Rush lasts 8 seconds and is refreshed by every arrow hit. */
-    public static final int CRIMSON_STACK_DURATION_TICKS = 160;
-    /** Each stack adds 4 virtual draw ticks to ArrowLooseEvent's held-tick count. */
-    public static final int CRIMSON_CHARGE_BONUS_TICKS = 4;
-    /** Level I / II / III heal 8 / 12 / 16 percent of the health damage dealt. */
-    public static final float STARCH_LIFESTEAL_BASE = 0.04F;
-    public static final float STARCH_LIFESTEAL_PER_LEVEL = 0.04F;
-    /** Sweetroot Bulwark gives 0.5 heart = 1 absorption point per total level, refreshed every 30s. */
-    public static final int SWEETROOT_SHIELD_REFRESH_TICKS = 600;
-    public static final int SWEETROOT_SHIELD_DURATION_TICKS = 600;
-
     private HarvestEvents() {
     }
 
@@ -56,7 +48,7 @@ public final class HarvestEvents {
             return;
         }
         var random = event.getLevel().getRandom();
-        if (random.nextInt(20) < rank) {
+        if (random.nextDouble() < BountyConfig.harvestChance(rank)) {
             var pos = net.minecraft.world.phys.Vec3.atCenterOf(event.getPos());
             var crop = CROPS.get(random.nextInt(CROPS.size()));
             event.getDrops().add(new ItemEntity(event.getLevel(), pos.x, pos.y, pos.z, new ItemStack(crop)));
@@ -65,7 +57,7 @@ public final class HarvestEvents {
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player
-                && player.level().getGameTime() % SWEETROOT_SHIELD_REFRESH_TICKS == 0
+                && player.level().getGameTime() % (BALANCE.SHIELD_INTERVAL_SECONDS.get() * 20) == 0
                 && player.isAlive() && !player.isSpectator()) {
             grantShield(player);
         }
@@ -78,18 +70,15 @@ public final class HarvestEvents {
         for (EquipmentSlot slot : ARMOR) {
             totalLevels += EnchantmentHelper.getItemEnchantmentLevel(enchantment, player.getItemBySlot(slot));
         }
-        if (totalLevels <= 0) {
+        if (totalLevels <= 0 || BALANCE.SHIELD_HEARTS_PER_LEVEL.get() == 0) {
             player.removeEffect(ModMobEffects.SWEETROOT_WARD);
             return;
         }
-        // Level I..III per piece add up (four III pieces = 12 levels = 6 hearts).
-        // The duration is fixed at 30 seconds and the shield is topped up on every
-        // refresh, regardless of how many levels the player has.
         int levels = Math.min(256, totalLevels);
         player.removeEffect(ModMobEffects.SWEETROOT_WARD);
         player.addEffect(new MobEffectInstance(
                 ModMobEffects.SWEETROOT_WARD,
-                SWEETROOT_SHIELD_DURATION_TICKS,
+                BALANCE.SHIELD_DURATION_SECONDS.get() * 20,
                 levels - 1,
                 false,
                 true,
@@ -136,28 +125,28 @@ public final class HarvestEvents {
         if (level <= 0) {
             return 0.0F;
         }
-        float amount = healthDamage * (STARCH_LIFESTEAL_BASE + STARCH_LIFESTEAL_PER_LEVEL * level);
+        float amount = (float) (healthDamage * BountyConfig.lifesteal(level));
         float before = player.getHealth();
-        player.heal(amount);
+        if (amount > 0) player.heal(amount);
         return player.getHealth() - before;
     }
 
     /**
-     * Adds one Crimson Rush stack, capped at (bow level + 1) stacks and refreshed
-     * for eight seconds. Returns the resulting stack count.
+     * Adds one Crimson Rush stack, with the configured cap and duration. Returns the resulting stack count.
      */
     public static int addCrimsonStack(ServerPlayer player, int bowLevel) {
         if (bowLevel <= 0) {
             return 0;
         }
-        int maxStacks = bowLevel + 1;
+        int maxStacks = BountyConfig.rushCap(bowLevel);
+        if (maxStacks == 0) return 0;
         MobEffectInstance current = player.getEffect(ModMobEffects.CRIMSON_RUSH);
         int existing = current == null ? 0 : current.getAmplifier() + 1;
         int stacks = Math.min(maxStacks, existing + 1);
         // Remove and re-add so both duration and amplifier are refreshed together.
         player.removeEffect(ModMobEffects.CRIMSON_RUSH);
         player.addEffect(new MobEffectInstance(
-                ModMobEffects.CRIMSON_RUSH, CRIMSON_STACK_DURATION_TICKS, stacks - 1, false, true, true));
+                ModMobEffects.CRIMSON_RUSH, BALANCE.RUSH_DURATION_SECONDS.get() * 20, stacks - 1, false, true, true));
         return stacks;
     }
 
@@ -171,15 +160,14 @@ public final class HarvestEvents {
     }
 
     /**
-     * Each Crimson Rush stack adds 4 ticks to the bow's held-tick charge, so
-     * effective full draw time drops by 4 ticks per stack (never below 0).
+     * Apply the configured charge bonus without exceeding full draw.
      */
     public static void onArrowLoose(ArrowLooseEvent event) {
         MobEffectInstance current = event.getEntity().getEffect(ModMobEffects.CRIMSON_RUSH);
         if (current == null || event.getCharge() >= BowItem.MAX_DRAW_DURATION) {
             return;
         }
-        int bonus = (current.getAmplifier() + 1) * CRIMSON_CHARGE_BONUS_TICKS;
+        int bonus = (current.getAmplifier() + 1) * BALANCE.RUSH_CHARGE_TICKS.get();
         event.setCharge(Math.min(BowItem.MAX_DRAW_DURATION, event.getCharge() + bonus));
     }
 }

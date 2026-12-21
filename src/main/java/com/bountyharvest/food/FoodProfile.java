@@ -1,5 +1,8 @@
 package com.bountyharvest.food;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
+import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.crop.VariantKind;
 import net.minecraft.ChatFormatting;
@@ -34,10 +37,22 @@ public record FoodProfile(
         List<FoodEffect> effects
 ) {
     public FoodProfile {
-        if (effects == null || effects.isEmpty()) {
-            throw new IllegalArgumentException("An enhanced food needs at least one potion effect");
-        }
         effects = List.copyOf(effects);
+    }
+
+    /** Scale the immutable base exactly once at the point of use, including existing stacks. */
+    public FoodProfile configured() {
+        if (!BountyConfig.SPEC.isLoaded()) return this;
+        double hunger = BALANCE.NUTRITION_MULTIPLIER.get();
+        double saturation = BALANCE.SATURATION_MULTIPLIER.get();
+        double duration = BALANCE.DURATION_MULTIPLIER.get();
+        int offset = BALANCE.EFFECT_LEVEL_OFFSET.get();
+        if (hunger == 1 && saturation == 1 && duration == 1 && offset == 0) return this;
+        var scaled = duration == 0 ? List.<FoodEffect>of() : effects.stream().map(fx -> new FoodEffect(
+                fx.effect(), Math.max(1, (int) Math.round(fx.durationTicks() * duration)),
+                Math.clamp(fx.amplifier() + offset, 0, 255))).toList();
+        return new FoodProfile(crop, kind, processed, (int) Math.min(20, Math.round(nutrition * hunger)),
+                (float) (saturationModifier * saturation), scaled);
     }
 
     public float saturation() {
@@ -57,6 +72,7 @@ public record FoodProfile(
     }
 
     public Consumable consumable() {
+        if (effects.isEmpty()) return Consumables.defaultFood().build();
         return Consumables.defaultFood()
                 .onConsume(new ApplyStatusEffectsConsumeEffect(effectInstances()))
                 .build();

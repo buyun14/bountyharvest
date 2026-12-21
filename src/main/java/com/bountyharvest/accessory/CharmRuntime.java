@@ -1,5 +1,7 @@
 package com.bountyharvest.accessory;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.crop.CropFamily;
 import com.bountyharvest.item.FruitKingCharmItem;
@@ -36,8 +38,8 @@ public final class CharmRuntime {
             return;
         }
         long gameTime = player.level().getGameTime();
-        boolean refresh = gameTime % FruitKingCharmItem.REFRESH_INTERVAL_TICKS == 0;
-        boolean drain = gameTime % FruitKingCharmItem.DRAIN_INTERVAL_TICKS == 0;
+        boolean refresh = gameTime % (BALANCE.REFRESH_SECONDS.get() * 20) == 0;
+        boolean drain = gameTime % (BALANCE.DURABILITY_DRAIN_SECONDS.get() * 20) == 0;
         if (!refresh && !drain) return;
         var active = activeCharms(player);
         if (refresh) refresh(player, active);
@@ -75,12 +77,12 @@ public final class CharmRuntime {
         ServerLevel level = player.level();
         int count = 0;
         for (ItemStack stack : active) {
-            int threshold = stack.getMaxDamage() / 10;
+            int threshold = FruitKingCharmItem.warningThreshold(stack);
             int before = stack.getMaxDamage() - stack.getDamageValue();
             stack.hurtAndBreak(1, level, player, ignored -> {});
             if (!stack.isEmpty() && before > threshold && stack.getMaxDamage() - stack.getDamageValue() <= threshold) {
                 HarvestNotice.warning(player, Component.translatable("message.bountyharvest.charm.low",
-                        stack.getHoverName()).withStyle(ChatFormatting.RED));
+                        stack.getHoverName(), BALANCE.LOW_DURABILITY_PERCENT.get()).withStyle(ChatFormatting.RED));
             }
             count++;
         }
@@ -147,22 +149,30 @@ public final class CharmRuntime {
         return 0;
     }
 
-    public static void disableOthers(ServerPlayer player, ItemStack chosen) {
-        for (ItemStack stack : equippedCharms(player)) {
-            if (stack != chosen && stack.is(chosen.getItem())) FruitKingCharmItem.setActive(stack, false);
-        }
+    /** Validate before replacing an existing charm, so a denied activation loses nothing. */
+    public static boolean prepareActivation(ServerPlayer player, ItemStack chosen) {
+        var active = activeCharms(player);
+        var replacements = active.stream()
+                .filter(stack -> !BALANCE.ALLOW_STACK_SAME_CHARM.get() && stack.is(chosen.getItem())).toList();
+        if (active.size() - replacements.size() >= BALANCE.MAX_ACTIVE_CHARMS.get()) return false;
+        replacements.forEach(stack -> FruitKingCharmItem.setActive(stack, false));
+        return true;
     }
 
-    // Legacy saves and trades can introduce duplicates. Keep the first inventory slot.
+    // Config changes and trades can exceed either limit. Inventory slots precede offhand.
     private static List<ItemStack> activeCharms(ServerPlayer player) {
         var seen = EnumSet.noneOf(CropFamily.class);
-        var stacks = equippedCharms(player);
-        stacks.removeIf(stack -> {
-            if (seen.add(((FruitKingCharmItem) stack.getItem()).crop())) return false;
-            FruitKingCharmItem.setActive(stack, false);
-            return true;
-        });
-        return stacks;
+        var active = new ArrayList<ItemStack>();
+        for (ItemStack stack : equippedCharms(player)) {
+            var crop = ((FruitKingCharmItem) stack.getItem()).crop();
+            if (active.size() < BALANCE.MAX_ACTIVE_CHARMS.get()
+                    && (BALANCE.ALLOW_STACK_SAME_CHARM.get() || seen.add(crop))) {
+                active.add(stack);
+            } else {
+                FruitKingCharmItem.setActive(stack, false);
+            }
+        }
+        return active;
     }
 
     private static List<ItemStack> equippedCharms(ServerPlayer player) {

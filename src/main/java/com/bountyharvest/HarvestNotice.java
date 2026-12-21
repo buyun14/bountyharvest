@@ -1,5 +1,7 @@
 package com.bountyharvest;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.VariantKind;
 import net.minecraft.ChatFormatting;
@@ -39,7 +41,7 @@ public final class HarvestNotice {
         long now = player.level().getGameTime();
         if (now < queue.inspectAfter && pos.equals(queue.inspected)) return false;
         queue.inspected = pos.immutable();
-        queue.inspectAfter = now + 40;
+        queue.inspectAfter = now + BALANCE.INSPECTION_TICKS.get();
         return true;
     }
 
@@ -69,7 +71,7 @@ public final class HarvestNotice {
         }
         if (queue.single == null) {
             queue.single = message;
-            queue.summaryAt = player.level().getGameTime() + 40;
+            queue.summaryAt = player.level().getGameTime() + BALANCE.SUMMARY_TICKS.get();
         }
         if (kind == VariantKind.STRANGE) queue.strange++;
         else queue.bountiful++;
@@ -77,7 +79,7 @@ public final class HarvestNotice {
 
     private void show(ServerPlayer player, Component message, long now) {
         last = message;
-        busyUntil = now + 40;
+        busyUntil = now + BALANCE.MESSAGE_TICKS.get();
         player.sendOverlayMessage(message);
     }
 
@@ -90,7 +92,7 @@ public final class HarvestNotice {
 
     private void flush(ServerPlayer player, long now) {
         if (now < busyUntil) return;
-        if (!BountyConfig.ANNOUNCE_MUTATIONS.get()) {
+        if (!BountyConfig.ANNOUNCE_MUTATIONS.get() || BALANCE.RADIUS.get() == 0) {
             single = king = null;
             strange = bountiful = 0;
         }

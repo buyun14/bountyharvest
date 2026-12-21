@@ -2,6 +2,7 @@ package com.bountyharvest;
 
 import com.bountyharvest.accessory.CharmRuntime;
 import com.bountyharvest.config.BountyConfig;
+import com.bountyharvest.config.BalancePack;
 import com.bountyharvest.crop.CropMutationEvents;
 import com.bountyharvest.enchantment.HarvestEvents;
 import com.bountyharvest.guide.GuideKnowledge;
@@ -32,6 +33,7 @@ public final class BountyHarvest {
         ModCreativeTabs.TABS.register(modEventBus);
 
         container.registerConfig(ModConfig.Type.SYNCED, BountyConfig.SPEC);
+        modEventBus.addListener(BalancePack::register);
         modEventBus.addListener(ModCreativeTabs::addToVanillaTabs);
         modEventBus.addListener(ModGameTests::registerTests);
         NeoForge.EVENT_BUS.addListener(CropMutationEvents::onCropGrow);

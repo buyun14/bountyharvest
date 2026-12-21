@@ -1,5 +1,8 @@
 package com.bountyharvest.registry;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
+import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.BountyHarvest;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -24,22 +27,17 @@ public final class ModMobEffects {
                     .addAttributeModifier(
                             Attributes.MOVEMENT_SPEED,
                             Identifier.fromNamespaceAndPath(BountyHarvest.MOD_ID, "crimson_rush"),
-                            0.03D,
-                            AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+                            AttributeModifier.Operation.ADD_MULTIPLIED_BASE,
+                            amplifier -> (amplifier + 1) * BountyConfig.read(BALANCE.RUSH_SPEED_PER_STACK)));
 
-    /**
-     * Sweetroot Bulwark's shield: one extra absorption point (0.5 heart) per
-     * total enchantment level. HarvestEvents refreshes absorption to the new
-     * maximum every 30 seconds.
-     */
     public static final DeferredHolder<MobEffect, MobEffect> SWEETROOT_WARD =
             MOB_EFFECTS.register("sweetroot_ward", () -> new MobEffect(MobEffectCategory.BENEFICIAL, 0xD68B3F) {
                     }
                     .addAttributeModifier(
                             Attributes.MAX_ABSORPTION,
                             Identifier.fromNamespaceAndPath(BountyHarvest.MOD_ID, "sweetroot_ward"),
-                            1.0D,
-                            AttributeModifier.Operation.ADD_VALUE));
+                            AttributeModifier.Operation.ADD_VALUE,
+                            amplifier -> (amplifier + 1) * 2 * BountyConfig.read(BALANCE.SHIELD_HEARTS_PER_LEVEL)));
 
     private ModMobEffects() {
     }

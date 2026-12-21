@@ -1,5 +1,7 @@
 package com.bountyharvest.registry;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.BountyHarvest;
 import com.bountyharvest.block.KingPlantBlock;
 import com.bountyharvest.block.VariantPlantBlock;
@@ -146,7 +148,7 @@ public final class ModItems {
         return ITEMS.registerItem(id,
                 properties -> new FruitKingCharmItem(crop, properties),
                 properties -> properties
-                        .durability(FruitKingCharmItem.MAX_DAMAGE)
+                        .durability(BALANCE.MAX_DURABILITY.getDefault())
                         .enchantable(15)
                         .rarity(Rarity.EPIC));
     }

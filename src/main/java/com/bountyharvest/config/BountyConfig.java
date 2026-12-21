@@ -7,6 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class BountyConfig {
     public static final ModConfigSpec SPEC;
+    public static final Balance BALANCE;
 
     public static final ModConfigSpec.DoubleValue STRANGE_BASE_CHANCE;
     public static final ModConfigSpec.DoubleValue STRANGE_DIVERSITY_BONUS;
@@ -63,7 +64,25 @@ public final class BountyConfig {
                 .defineInRange("bountifulBonus", 0.04D, 0.0D, 1.0D);
 
         builder.pop();
+        BALANCE = new Balance(builder);
         SPEC = builder.build();
+    }
+
+    /** Attribute templates and item previews can be queried before config binding. */
+    public static <T> T read(ModConfigSpec.ConfigValue<T> value) {
+        return SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static double lifesteal(int level) {
+        return Math.min(BALANCE.MAX_LIFESTEAL.get(), BALANCE.LIFESTEAL_BASE.get() + BALANCE.LIFESTEAL_PER_LEVEL.get() * level);
+    }
+
+    public static double harvestChance(int level) {
+        return Math.min(1, BALANCE.HARVEST_CHANCE_PER_LEVEL.get() * level);
+    }
+
+    public static int rushCap(int level) {
+        return Math.min(BALANCE.RUSH_MAX_STACKS.get(), BALANCE.RUSH_BASE_STACKS.get() + level);
     }
 
     private BountyConfig() {

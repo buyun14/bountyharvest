@@ -1,5 +1,7 @@
 package com.bountyharvest.crop;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
 import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.block.KingPlantBlock;
 import com.bountyharvest.block.VariantPlantBlock;
@@ -250,7 +252,7 @@ public final class MutationEngine {
             }
         }
 
-        if (!BountyConfig.ANNOUNCE_MUTATIONS.get()) {
+        if (!BountyConfig.ANNOUNCE_MUTATIONS.get() || BALANCE.RADIUS.get() == 0) {
             return;
         }
 
@@ -262,7 +264,8 @@ public final class MutationEngine {
         };
         Component message = Component.translatable("message.bountyharvest." + kind.id(), family.displayName())
                 .withStyle(color);
-        double radiusSqr = 24.0D * 24.0D;
+        int radius = BALANCE.RADIUS.get();
+        double radiusSqr = radius * radius;
         for (ServerPlayer player : level.getPlayers(player -> player.position().distanceToSqr(center) <= radiusSqr)) {
             HarvestNotice.mutation(player, kind, message);
         }

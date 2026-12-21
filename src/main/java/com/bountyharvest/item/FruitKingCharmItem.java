@@ -1,5 +1,8 @@
 package com.bountyharvest.item;
 
+import static com.bountyharvest.config.BountyConfig.BALANCE;
+
+import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.HarvestNotice;
 import com.bountyharvest.accessory.CharmRuntime;
 import com.bountyharvest.crop.CropFamily;
@@ -28,20 +31,26 @@ import java.util.function.Consumer;
  * Crop-specific Fruit King charm. Right-click in hand toggles the active state
  * stored on the stack. While active it works from any slot of the player's
  * inventory, refreshes three potion effects once per second and loses one
- * durability every 20 seconds.
+ * durability at the configured interval.
  *
  * Durability loss goes through ItemStack.hurtAndBreak, so Unbreaking applies;
  * Mending repairs active inventory charms from gained experience too.
  */
 public final class FruitKingCharmItem extends Item {
-    public static final int MAX_DAMAGE = 256;
-    public static final int REFRESH_INTERVAL_TICKS = 20;
-    public static final int EFFECT_DURATION_TICKS = 100;
-    public static final int DRAIN_INTERVAL_TICKS = 400;
+    @Override
+    public int getMaxDamage(ItemStack stack) {
+        // Leave custom datapack/command durability components intact.
+        int max = stack.getOrDefault(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 0);
+        return max == BALANCE.MAX_DURABILITY.getDefault() ? BountyConfig.read(BALANCE.MAX_DURABILITY) : max;
+    }
+
+    public static int warningThreshold(ItemStack stack) {
+        return stack.getMaxDamage() * BountyConfig.read(BALANCE.LOW_DURABILITY_PERCENT) / 100;
+    }
 
     public record CharmEffect(Holder<MobEffect> effect, int amplifier) {
         public MobEffectInstance instance() {
-            return new MobEffectInstance(effect, EFFECT_DURATION_TICKS, amplifier, true, true, true);
+            return new MobEffectInstance(effect, BALANCE.EFFECT_SECONDS.get() * 20, amplifier, true, true, true);
         }
     }
 
@@ -75,7 +84,11 @@ public final class FruitKingCharmItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         boolean active = !isActive(stack);
         if (player instanceof ServerPlayer server) {
-            if (active) CharmRuntime.disableOthers(server, stack);
+            if (active && !CharmRuntime.prepareActivation(server, stack)) {
+                HarvestNotice.action(player, Component.translatable("message.bountyharvest.charm.limit",
+                        BALANCE.MAX_ACTIVE_CHARMS.get()).withStyle(ChatFormatting.RED));
+                return InteractionResult.FAIL;
+            }
             setActive(stack, active);
             HarvestNotice.action(player, Component.translatable(
                             active ? "message.bountyharvest.charm.activated" : "message.bountyharvest.charm.deactivated",
@@ -119,11 +132,12 @@ public final class FruitKingCharmItem extends Item {
         } else {
             tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.inactive").withStyle(ChatFormatting.GRAY));
         }
-        tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.equip").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.equip",
+                BountyConfig.read(BALANCE.MAX_ACTIVE_CHARMS), BountyConfig.read(BALANCE.DURABILITY_DRAIN_SECONDS)).withStyle(ChatFormatting.GRAY));
         int left = stack.getMaxDamage() - stack.getDamageValue();
-        int seconds = left * DRAIN_INTERVAL_TICKS / 20;
+        int seconds = left * BountyConfig.read(BALANCE.DURABILITY_DRAIN_SECONDS);
         tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.time", left, stack.getMaxDamage(),
-                seconds / 60, seconds % 60).withStyle(left * 10 <= stack.getMaxDamage()
+                seconds / 60, seconds % 60).withStyle(left <= warningThreshold(stack)
                 ? ChatFormatting.RED : ChatFormatting.GRAY));
         for (CharmEffect effect : effects) {
             tooltip.accept(Component.translatable("tooltip.bountyharvest.charm.effect",
