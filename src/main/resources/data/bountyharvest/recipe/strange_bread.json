@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS"
+  ],
+  "key": {
+    "S": "bountyharvest:strange_wheat"
+  },
+  "result": {
+    "id": "bountyharvest:strange_bread"
+  }
+}

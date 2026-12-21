@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB"
+  ],
+  "key": {
+    "B": "bountyharvest:bountiful_wheat"
+  },
+  "result": {
+    "id": "bountyharvest:bountiful_bread"
+  }
+}

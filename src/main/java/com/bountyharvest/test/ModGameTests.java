@@ -1,0 +1,939 @@
+package com.bountyharvest.test;
+
+import com.bountyharvest.BountyHarvest;
+import com.bountyharvest.accessory.CharmRuntime;
+import com.bountyharvest.block.KingPlantBlock;
+import com.bountyharvest.config.BountyConfig;
+import com.bountyharvest.crop.CropFamily;
+import com.bountyharvest.crop.KingPart;
+import com.bountyharvest.crop.VariantKind;
+import com.bountyharvest.enchantment.ModEnchantments;
+import com.bountyharvest.enchantment.HarvestEvents;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import java.util.ArrayList;
+import com.bountyharvest.guide.GuideKnowledge;
+import com.bountyharvest.guide.GuidePages;
+import com.bountyharvest.item.BountyFoodItem;
+import com.bountyharvest.item.FruitKingCharmItem;
+import com.bountyharvest.registry.ModBlocks;
+import com.bountyharvest.registry.ModItems;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.item.consume_effects.ConsumeEffect;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.level.block.CropGrowEvent;
+
+import java.util.List;
+
+/**
+ * One comprehensive, synchronous GameTest suite. Everything is driven through the
+ * real blocks, items, recipe manager and food components; no production code has
+ * test-only branches.
+ */
+public final class ModGameTests {
+    private static final int PLOT_X = 11;
+    private static final int PLOT_Y = 6;
+    private static final int PLOT_Z = 11;
+
+    private static final List<String> RECIPE_IDS = List.of(
+            "root_shovel",
+            "strange_golden_carrot", "bountiful_golden_carrot",
+            "strange_bread", "bountiful_bread",
+            "baked_strange_potato", "baked_strange_potato_from_smoking", "baked_strange_potato_from_campfire_cooking",
+            "baked_bountiful_potato", "baked_bountiful_potato_from_smoking", "baked_bountiful_potato_from_campfire_cooking",
+            "roasted_strange_beetroot", "roasted_strange_beetroot_from_smoking", "roasted_strange_beetroot_from_campfire_cooking",
+            "roasted_bountiful_beetroot", "roasted_bountiful_beetroot_from_smoking", "roasted_bountiful_beetroot_from_campfire_cooking",
+            "carrot_charm", "potato_charm", "beetroot_charm", "wheat_charm", "fruitful_land",
+            "guide_book",
+            "sweetroot_bulwark_book_1", "sweetroot_bulwark_book_2", "sweetroot_bulwark_book_3",
+            "starch_strike_book_1", "starch_strike_book_2", "starch_strike_book_3",
+            "crimson_draw_book_1", "crimson_draw_book_2", "crimson_draw_book_3",
+            "golden_harvest_book_1", "golden_harvest_book_2", "golden_harvest_book_3"
+    );
+
+    private ModGameTests() {
+    }
+
+    public static void registerTests(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
+                id("test_environment"), new TestEnvironmentDefinition.AllOf());
+        TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
+                environment, id("test_plot"), 100, 1, true);
+        event.registerTest(id("full_mechanics"), new MechanicTest(data));
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(BountyHarvest.MOD_ID, path);
+    }
+
+    /**
+     * Runtime registration only; this codec is never asked to serialize the test.
+     */
+    private static final class MechanicTest extends GameTestInstance {
+        private MechanicTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            new Suite(helper).runAll();
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return MapCodec.unit(this);
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Bounty Harvest full mechanics suite");
+        }
+    }
+
+    private static final class Suite {
+        private final GameTestHelper helper;
+        private final ServerLevel level;
+
+        private Suite(GameTestHelper helper) {
+            this.helper = helper;
+            this.level = helper.getLevel();
+        }
+
+        private void runAll() {
+            try {
+                setOdds(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
+
+                testMixedCropStrangeOnMaturation();
+                clearPlot();
+                testNaturalGrowthEventPath();
+                clearPlot();
+                testSameSpeciesBountifulOnMaturation();
+                clearPlot();
+                testKingFormsAndMergesAllFourCells();
+                testKingHarvestBundles();
+                clearPlot();
+                testRootShovelSingleAndKing();
+                testKingPlantItemPlacesAllFourCells();
+                clearPlot();
+                testFruitfulLandGrowthAndBonuses();
+                clearPlot();
+                testCharmToggleAndInventoryUse();
+                testGuideBookUnlocksPages();
+                clearPlot();
+                testFoodComponentsAndRecipes();
+            } finally {
+                restoreDefaultOdds();
+            }
+            helper.succeed();
+        }
+
+        private void setOdds(double strangeBase, double strangeBonus, double bountifulBase,
+                             double bountifulBonus, double kingBase, double kingBonus) {
+            BountyConfig.STRANGE_BASE_CHANCE.set(strangeBase);
+            BountyConfig.STRANGE_DIVERSITY_BONUS.set(strangeBonus);
+            BountyConfig.BOUNTIFUL_BASE_CHANCE.set(bountifulBase);
+            BountyConfig.BOUNTIFUL_NEIGHBOR_BONUS.set(bountifulBonus);
+            BountyConfig.KING_BASE_CHANCE.set(kingBase);
+            BountyConfig.KING_BALANCE_BONUS.set(kingBonus);
+            BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.set(0.0D);
+            BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.set(0.0D);
+            BountyConfig.ANNOUNCE_MUTATIONS.set(false);
+        }
+
+        private void restoreDefaultOdds() {
+            BountyConfig.STRANGE_BASE_CHANCE.set(0.04D);
+            BountyConfig.STRANGE_DIVERSITY_BONUS.set(0.03D);
+            BountyConfig.BOUNTIFUL_BASE_CHANCE.set(0.04D);
+            BountyConfig.BOUNTIFUL_NEIGHBOR_BONUS.set(0.03D);
+            BountyConfig.KING_BASE_CHANCE.set(0.10D);
+            BountyConfig.KING_BALANCE_BONUS.set(0.05D);
+            BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.set(0.04D);
+            BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.set(0.04D);
+            BountyConfig.ANNOUNCE_MUTATIONS.set(true);
+        }
+
+        // ------------------------------------------------------------------
+        // Maturation rolls
+        // ------------------------------------------------------------------
+
+        private void testMixedCropStrangeOnMaturation() {
+            // Base 0 + 100% per distinct other species. One potato neighbour => certain Strange.
+            setOdds(0.0D, 1.0D, 0.0D, 0.0D, 0.0D, 0.0D);
+            BlockPos wheatPos = plant(4, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6));
+            BlockPos potatoPos = plant(5, 4, Blocks.POTATOES.defaultBlockState());
+
+            grow(wheatPos);
+
+            helper.assertTrue(level.getBlockState(wheatPos).is(ModBlocks.STRANGE_WHEAT_PLANT.get()),
+                    "A wheat plant with a different crop neighbour should mature into Strange Wheat via the growCrops hook");
+            helper.assertTrue(level.getBlockState(potatoPos).is(Blocks.POTATOES),
+                    "The neighbouring crop must not be replaced by the mutation");
+        }
+
+        private void testSameSpeciesBountifulOnMaturation() {
+            // Base 0 + 50% per same-species neighbour. Two wheat neighbours => certain Bountiful.
+            setOdds(0.0D, 0.0D, 0.0D, 0.5D, 0.0D, 0.0D);
+            BlockPos center = plant(4, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6));
+            plant(3, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+            plant(4, 3, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+
+            grow(center);
+
+            helper.assertTrue(level.getBlockState(center).is(ModBlocks.BOUNTIFUL_WHEAT_PLANT.get()),
+                    "Wheat surrounded by two same-species plants should mature into a Bountiful Wheat plant");
+        }
+
+        /**
+         * Vanilla randomTick advances the age itself and then fires CropGrowEvent.Post.
+         * Reproduce that exact post-state event so the game-bus subscription is exercised
+         * as well as the bone-meal Mixin path above.
+         */
+        private void testNaturalGrowthEventPath() {
+            setOdds(0.0D, 1.0D, 0.0D, 0.0D, 0.0D, 0.0D);
+            BlockPos center = plant(4, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6));
+            plant(5, 4, Blocks.POTATOES.defaultBlockState());
+
+            BlockState before = level.getBlockState(center);
+            BlockState matured = before.setValue(CropBlock.AGE, CropBlock.MAX_AGE);
+            level.setBlock(center, matured, Block.UPDATE_ALL);
+            NeoForge.EVENT_BUS.post(new CropGrowEvent.Post(level, center, before, matured));
+
+            helper.assertTrue(level.getBlockState(center).is(ModBlocks.STRANGE_WHEAT_PLANT.get()),
+                    "CropGrowEvent.Post should resolve a Strange variant when the crop matures naturally");
+        }
+
+        // ------------------------------------------------------------------
+        // Fruit King creation and harvest
+        // ------------------------------------------------------------------
+
+        private void testKingFormsAndMergesAllFourCells() {
+            setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
+            BlockPos changed = buildKingStand(4, 4);
+
+            grow(changed);
+
+            assertKingLayout(4, 4);
+        }
+
+        /**
+         * Builds a 2x2 carrot stand with Bountiful, Strange, Bountiful and one carrot
+         * at age 6. Returns the absolute position of that final carrot.
+         */
+        private BlockPos buildKingStand(int originX, int originZ) {
+            placeVariant(originX, originZ, ModBlocks.BOUNTIFUL_CARROT_PLANT.get());
+            placeVariant(originX + 1, originZ, ModBlocks.STRANGE_CARROT_PLANT.get());
+            placeVariant(originX, originZ + 1, ModBlocks.BOUNTIFUL_CARROT_PLANT.get());
+            return plant(originX + 1, originZ + 1, Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, 6));
+        }
+
+        private void assertKingLayout(int originX, int originZ) {
+            KingPart[] parts = {
+                    KingPart.NORTH_WEST, KingPart.NORTH_EAST,
+                    KingPart.SOUTH_WEST, KingPart.SOUTH_EAST
+            };
+            for (int i = 0; i < parts.length; i++) {
+                BlockPos pos = helper.absolutePos(new BlockPos(originX + (i & 1), 2, originZ + (i >> 1)));
+                BlockState state = level.getBlockState(pos);
+                helper.assertTrue(state.is(ModBlocks.KING_CARROT_PLANT.get()),
+                        "Expected a Fruit King carrot plant at local cell " + i + ", got " + state);
+                helper.assertTrue(state.getValue(KingPlantBlock.PART) == parts[i],
+                        "Fruit King cell " + i + " has wrong PART: " + state.getValue(KingPlantBlock.PART));
+            }
+        }
+
+        private void testKingHarvestBundles() {
+            FakePlayer player = freshPlayer();
+            BlockPos click = helper.absolutePos(new BlockPos(5, 2, 5));
+            BlockState kingState = level.getBlockState(click);
+            discardGroundItems();
+
+            InteractionResult result = kingState.useWithoutItem(level, player, hit(click));
+            helper.assertTrue(result.consumesAction(), "Right-clicking a Fruit King should harvest it");
+            assertAreaAir(4, 4);
+            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 4,
+                    "A Fruit King should drop four Strange Carrots");
+            helper.assertTrue(countGroundItems(ModItems.BOUNTIFUL_CARROT.get()) == 4,
+                    "A Fruit King should drop four Bountiful Carrots");
+            helper.assertTrue(countGroundItems(ModItems.DREAM_CARROT_KING.get()) == 1,
+                    "A Fruit King should also drop one Dream Carrot King");
+            discardGroundItems();
+
+            // Rebuild and test the block-breaking path too.
+            clearPlot();
+            setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
+            BlockPos changed = buildKingStand(4, 4);
+            grow(changed);
+            assertKingLayout(4, 4);
+
+            BlockPos nw = helper.absolutePos(new BlockPos(4, 2, 4));
+            BlockState nwState = level.getBlockState(nw);
+            nwState.getBlock().playerWillDestroy(level, nw, nwState, player);
+            assertAreaAir(4, 4);
+            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 4,
+                    "Breaking any cell of a Fruit King should drop four Strange Carrots");
+            helper.assertTrue(countGroundItems(ModItems.BOUNTIFUL_CARROT.get()) == 4,
+                    "Breaking any cell of a Fruit King should drop four Bountiful Carrots");
+            helper.assertTrue(countGroundItems(ModItems.DREAM_CARROT_KING.get()) == 1,
+                    "Breaking a Fruit King should also drop one Dream Carrot King");
+            discardGroundItems();
+        }
+
+        // ------------------------------------------------------------------
+        // Root Shovel and whole-plant placement
+        // ------------------------------------------------------------------
+
+        private void testRootShovelSingleAndKing() {
+            // Single variant: lose the plant on normal harvest, recover it whole with the shovel.
+            placeVariant(4, 4, ModBlocks.STRANGE_CARROT_PLANT.get());
+            FakePlayer player = freshPlayer();
+            ItemStack shovel = new ItemStack(ModItems.ROOT_SHOVEL.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, shovel);
+
+            BlockPos center = helper.absolutePos(new BlockPos(4, 2, 4));
+            InteractionResult singleResult = ModItems.ROOT_SHOVEL.get().useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit(center)));
+
+            helper.assertTrue(singleResult.consumesAction(), "Root Shovel right-click should be consumed");
+            helper.assertTrue(level.getBlockState(center).isAir(), "Root Shovel should remove the single variant plant");
+            helper.assertTrue(countPlayerItem(player, ModItems.STRANGE_CARROT_PLANT.get()) == 1,
+                    "Root Shovel should give back one Strange Carrot plant item");
+            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 0,
+                    "Root Shovel must not also drop harvested carrots");
+
+            // Fruit King: clicking any slave cell collects all four cells as one plant item.
+            clearPlot();
+            setOdds(0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.0D);
+            BlockPos changed = buildKingStand(4, 4);
+            grow(changed);
+            assertKingLayout(4, 4);
+
+            FakePlayer kingPlayer = freshPlayer();
+            kingPlayer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ROOT_SHOVEL.get()));
+            BlockPos slave = helper.absolutePos(new BlockPos(5, 2, 5));
+            discardGroundItems();
+            InteractionResult kingResult = ModItems.ROOT_SHOVEL.get().useOn(
+                    new UseOnContext(kingPlayer, InteractionHand.MAIN_HAND, hit(slave)));
+
+            helper.assertTrue(kingResult.consumesAction(), "Root Shovel should accept a Fruit King cell");
+            helper.assertTrue(level.getBlockState(slave).isAir(), "Root Shovel should remove the clicked king cell");
+            assertAreaAir(4, 4);
+            helper.assertTrue(countPlayerItem(kingPlayer, ModItems.KING_CARROT_PLANT.get()) == 1,
+                    "Root Shovel should collect exactly one Fruit King plant item");
+            helper.assertTrue(countGroundItems(ModItems.STRANGE_CARROT.get()) == 0
+                            && countGroundItems(ModItems.BOUNTIFUL_CARROT.get()) == 0,
+                    "Collecting a Fruit King with the shovel must not also drop produce");
+        }
+
+        private void testKingPlantItemPlacesAllFourCells() {
+            clearPlot();
+            for (int dx = 0; dx <= 1; dx++) {
+                for (int dz = 0; dz <= 1; dz++) {
+                    helper.setBlock(7 + dx, 1, 4 + dz, Blocks.FARMLAND.defaultBlockState());
+                }
+            }
+
+            FakePlayer player = freshPlayer();
+            ItemStack placedStack = new ItemStack(ModItems.KING_CARROT_PLANT.get(), 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, placedStack);
+            BlockPos farmland = helper.absolutePos(new BlockPos(7, 1, 4));
+
+            InteractionResult result = ModItems.KING_CARROT_PLANT.get().useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                            Vec3.atCenterOf(farmland), Direction.UP, farmland, false)));
+
+            helper.assertTrue(result.consumesAction(), "The King plant item should be placeable on a clear 2x2 plot");
+            assertKingLayout(7, 4);
+            helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                    "Placing one Fruit King should consume exactly one item from a stack of two");
+        }
+
+        // ------------------------------------------------------------------
+        // Food data, real consumption, and recipe loading
+        // ------------------------------------------------------------------
+
+        // ------------------------------------------------------------------
+        // Fruitful Land
+        // ------------------------------------------------------------------
+
+        private void testFruitfulLandGrowthAndBonuses() {
+            // Its own random tick advances a crop directly above by exactly one stage.
+            helper.setBlock(4, 1, 4, ModBlocks.FRUITFUL_LAND.get());
+            helper.setBlock(4, 2, 4, Blocks.WHEAT.defaultBlockState());
+            BlockPos land = helper.absolutePos(new BlockPos(4, 1, 4));
+            BlockState landState = level.getBlockState(land);
+            helper.assertTrue(landState.is(BlockTags.SUPPORTS_CROPS) && landState.is(BlockTags.GROWS_CROPS),
+                    "Fruitful Land must be in both supports_crops and grows_crops vanilla block tags");
+            helper.assertTrue(landState.isRandomlyTicking(),
+                    "Fruitful Land must be randomly ticking to grant its extra growth tick");
+            helper.assertTrue(landState.getBlock().isFertile(landState, level, land),
+                    "Fruitful Land should always report itself as fertile for the crop growth-speed scan");
+            landState.randomTick(level, land, level.getRandom());
+            BlockState advanced = level.getBlockState(land.above());
+            helper.assertTrue(advanced.getBlock() == Blocks.WHEAT && advanced.getValue(CropBlock.AGE) == 1,
+                    "A Fruitful Land random tick should advance the crop above by one growth stage, got " + advanced);
+
+            // It is a normal full block and its block-drop path returns itself.
+            discardGroundItems();
+            Block.dropResources(landState, level, land, null, freshPlayer(), ItemStack.EMPTY);
+            helper.assertTrue(countGroundItems(ModItems.FRUITFUL_LAND.get()) == 1,
+                    "A Fruitful Land block should drop exactly one of itself");
+            discardGroundItems();
+
+            // Fruitful Land adds +4 percentage points to the Strange roll.
+            clearPlot();
+            setOdds(0.96D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
+            BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.set(0.04D);
+            BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.set(0.0D);
+            helper.setBlock(6, 1, 4, ModBlocks.FRUITFUL_LAND.get());
+            BlockPos center = helper.absolutePos(new BlockPos(6, 2, 4));
+            helper.setBlock(6, 2, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6));
+            grow(center);
+            helper.assertTrue(level.getBlockState(center).is(ModBlocks.STRANGE_WHEAT_PLANT.get()),
+                    "A crop on Fruitful Land should receive the configured Strange bonus (+4 points here)");
+
+            // ... and adds +4 percentage points to the Bountiful roll.
+            clearPlot();
+            setOdds(0.0D, 0.0D, 0.96D, 0.0D, 0.0D, 0.0D);
+            BountyConfig.FRUITFUL_LAND_STRANGE_BONUS.set(0.0D);
+            BountyConfig.FRUITFUL_LAND_BOUNTIFUL_BONUS.set(0.04D);
+            helper.setBlock(6, 1, 4, ModBlocks.FRUITFUL_LAND.get());
+            center = helper.absolutePos(new BlockPos(6, 2, 4));
+            helper.setBlock(6, 2, 4, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6));
+            grow(center);
+            helper.assertTrue(level.getBlockState(center).is(ModBlocks.BOUNTIFUL_WHEAT_PLANT.get()),
+                    "A crop on Fruitful Land should receive the configured Bountiful bonus (+4 points here)");
+        }
+
+        // ------------------------------------------------------------------
+        // Fruit King charms and custom enchantments
+        // ------------------------------------------------------------------
+
+        private void testCharmToggleAndInventoryUse() {
+            FakePlayer player = freshPlayer();
+            ItemStack charm = new ItemStack(ModItems.CARROT_CHARM.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, charm);
+            helper.assertTrue(!FruitKingCharmItem.isActive(charm), "A new charm should start inactive");
+            InteractionResult onResult = ModItems.CARROT_CHARM.get().use(level, player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(onResult.consumesAction() && FruitKingCharmItem.isActive(charm),
+                    "Right-clicking should toggle a charm active");
+            helper.assertTrue(player.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty(),
+                    "Toggling must not auto-equip the charm to the offhand");
+            helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).is(ModItems.CARROT_CHARM.get()),
+                    "Toggling should keep the charm in hand");
+
+            // Active charm placed in a regular inventory slot and not held: it still works.
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.getInventory().setItem(5, charm);
+            helper.assertTrue(CharmRuntime.refresh(player) == 1,
+                    "One active charm in a normal inventory slot should be refreshed");
+            helper.assertTrue(hasEffect(player, MobEffects.HASTE, 0), "Carrot charm should grant Haste I");
+            helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION) != null, "Carrot charm should grant Night Vision");
+            helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION).getAmplifier() == 0, "Night Vision should be level I");
+            helper.assertTrue(hasEffect(player, MobEffects.JUMP_BOOST, 0), "Carrot charm should grant Jump Boost I");
+
+            int before = charm.getDamageValue();
+            helper.assertTrue(CharmRuntime.drain(player) == 1, "drain() should find the active inventory charm");
+            helper.assertTrue(charm.getDamageValue() == before + 1,
+                    "An unenchanted charm should lose exactly 1 durability per timed drain");
+            player.removeAllEffects();
+
+            // A second right-click switches the same charm off.
+            player.getInventory().setItem(5, ItemStack.EMPTY);
+            player.setItemInHand(InteractionHand.MAIN_HAND, charm);
+            InteractionResult offResult = ModItems.CARROT_CHARM.get().use(level, player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(offResult.consumesAction() && !FruitKingCharmItem.isActive(charm),
+                    "A second right-click should switch the charm off");
+            int offDamage = charm.getDamageValue();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.getInventory().setItem(5, charm);
+            helper.assertTrue(CharmRuntime.refresh(player) == 0, "An inactive charm should not be refreshed");
+            helper.assertTrue(player.getEffect(MobEffects.HASTE) == null, "An inactive charm should not grant effects");
+            helper.assertTrue(CharmRuntime.drain(player) == 0 && charm.getDamageValue() == offDamage,
+                    "An inactive charm should not lose durability");
+
+            // Unbreaking and Mending are valid and storable on the charm.
+            var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var unbreaking = enchantments.getOrThrow(Enchantments.UNBREAKING);
+            var mending = enchantments.getOrThrow(Enchantments.MENDING);
+            ItemStack charmStack = new ItemStack(ModItems.CARROT_CHARM.get());
+            helper.assertTrue(unbreaking.value().canEnchant(charmStack),
+                    "Fruit King charms should be in the durability enchantment tag and accept Unbreaking");
+            helper.assertTrue(mending.value().canEnchant(charmStack),
+                    "Fruit King charms should accept Mending");
+            EnchantmentHelper.updateEnchantments(charmStack, mutable -> {
+                mutable.set(unbreaking, 3);
+                mutable.set(mending, 1);
+            });
+            helper.assertTrue(EnchantmentHelper.getItemEnchantmentLevel(unbreaking, charmStack) == 3
+                            && EnchantmentHelper.getItemEnchantmentLevel(mending, charmStack) == 1,
+                    "Unbreaking III and Mending I should be storable on the charm's item components");
+
+            // The four data-driven enchantments exist, cap at III and target the right equipment.
+            var bulwark = enchantments.getOrThrow(ModEnchantments.SWEETROOT_BULWARK);
+            var starch = enchantments.getOrThrow(ModEnchantments.STARCH_STRIKE);
+            var crimson = enchantments.getOrThrow(ModEnchantments.CRIMSON_DRAW);
+            var harvest = enchantments.getOrThrow(ModEnchantments.GOLDEN_HARVEST);
+            helper.assertTrue(bulwark.value().getMaxLevel() == 3 && starch.value().getMaxLevel() == 3
+                            && crimson.value().getMaxLevel() == 3 && harvest.value().getMaxLevel() == 3,
+                    "All four custom enchantments should have max level III");
+            helper.assertTrue(bulwark.value().canEnchant(new ItemStack(Items.DIAMOND_CHESTPLATE))
+                            && !bulwark.value().canEnchant(new ItemStack(Items.DIAMOND_SWORD)),
+                    "Sweetroot Bulwark should target armor only");
+            helper.assertTrue(starch.value().canEnchant(new ItemStack(Items.DIAMOND_SWORD))
+                            && !starch.value().canEnchant(new ItemStack(Items.DIAMOND_CHESTPLATE)),
+                    "Starch Strike should target swords only");
+            helper.assertTrue(crimson.value().canEnchant(new ItemStack(Items.BOW))
+                            && !crimson.value().canEnchant(new ItemStack(Items.DIAMOND_SWORD)),
+                    "Crimson Draw should target bows only");
+            helper.assertTrue(harvest.value().canEnchant(new ItemStack(Items.DIAMOND_PICKAXE))
+                            && !harvest.value().canEnchant(new ItemStack(Items.DIAMOND_AXE)),
+                    "Golden Harvest should target pickaxes only");
+
+            for (var piece : List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE,
+                    Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS)) {
+                var armor = new ItemStack(piece);
+                EnchantmentHelper.updateEnchantments(armor, mutable -> mutable.set(bulwark, 3));
+                player.setItemSlot(player.getEquipmentSlotForItem(armor), armor);
+            }
+            HarvestEvents.grantShield(player);
+            helper.assertTrue(hasEffect(player, MobEffects.ABSORPTION, 3)
+                            && player.getEffect(MobEffects.ABSORPTION).getDuration() == 240
+                            && player.getAbsorptionAmount() == 16,
+                    "Four Bulwark III pieces should give eight hearts for twelve seconds");
+            player.removeAllEffects();
+            player.getInventory().clearContent();
+
+            // Use an over-levelled test pick to force the random roll to succeed.
+            var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            EnchantmentHelper.updateEnchantments(pick, mutable -> mutable.set(harvest, 20));
+            var drops = new ArrayList<ItemEntity>();
+            drops.add(new ItemEntity(level, 0, 0, 0, new ItemStack(Items.DIAMOND)));
+            var mining = new BlockDropsEvent(level, BlockPos.ZERO, Blocks.DIAMOND_ORE.defaultBlockState(),
+                    null, drops, player, pick);
+            HarvestEvents.onDrops(mining);
+            helper.assertTrue(drops.size() == 2 && List.of(Items.CARROT, Items.POTATO, Items.BEETROOT, Items.WHEAT)
+                    .contains(drops.get(1).getItem().getItem()), "Mining should add one crop");
+            EnchantmentHelper.updateEnchantments(pick, mutable -> mutable.set(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1));
+            HarvestEvents.onDrops(mining);
+            helper.assertTrue(drops.size() == 2, "Silk Touch must prevent extra crops");
+
+            // Inventory Mending: spending XP through XpChange repairs an active charm.
+            ItemStack mendingCharm = new ItemStack(ModItems.POTATO_CHARM.get());
+            FruitKingCharmItem.setActive(mendingCharm, true);
+            EnchantmentHelper.updateEnchantments(mendingCharm, mutable -> mutable.set(mending, 1));
+            mendingCharm.setDamageValue(30);
+            player.getInventory().setItem(6, mendingCharm);
+            player.giveExperiencePoints(10);
+            helper.assertTrue(mendingCharm.getDamageValue() == 10,
+                    "Mending should spend 10 XP to repair 20 durability on an active inventory charm");
+        }
+
+        private void testGuideBookUnlocksPages() {
+            FakePlayer player = freshPlayer();
+            ItemStack guide = new ItemStack(ModItems.GUIDE_BOOK.get());
+            player.getInventory().setItem(8, guide);
+            helper.assertTrue(GuideKnowledge.recordedMask(guide) == 0, "A fresh handbook records no crops");
+
+            WrittenBookContent empty = GuidePages.create(0, "zh_cn");
+            helper.assertTrue(empty.getPages(true).size() == 3,
+                    "An empty handbook contains the intro and two general pages");
+            String emptyText = pagesText(empty);
+            helper.assertTrue(!emptyText.contains("胡萝卜 · 作用"), "Locked crops should not have crop pages yet");
+
+            player.getInventory().setItem(0, new ItemStack(Items.CARROT));
+            player.getInventory().setItem(1, new ItemStack(Items.BEETROOT));
+            helper.assertTrue(GuideKnowledge.discover(player, guide),
+                    "Obtaining carrot and beetroot should change the handbook record");
+            int mask = GuideKnowledge.recordedMask(guide);
+            helper.assertTrue((mask & GuideKnowledge.bit(CropFamily.CARROT)) != 0
+                            && (mask & GuideKnowledge.bit(CropFamily.BEETROOT)) != 0,
+                    "Carrot and beetroot pages should unlock from their harvested produce");
+            helper.assertTrue((mask & GuideKnowledge.bit(CropFamily.POTATO)) == 0
+                            && (mask & GuideKnowledge.bit(CropFamily.WHEAT)) == 0,
+                    "Crops not yet obtained must remain locked");
+            helper.assertTrue(!GuideKnowledge.discover(player, guide),
+                    "Discovering the same crops again should not change the record");
+
+            WrittenBookContent twoCrops = GuidePages.create(mask, "zh_cn");
+            helper.assertTrue(twoCrops.getPages(true).size() == 13,
+                    "Two recorded crops add ten crop pages to the three general pages");
+            String twoCropsText = pagesText(twoCrops);
+            helper.assertTrue(twoCropsText.contains("胡萝卜 · 作用")
+                            && twoCropsText.contains("甜菜根 · 专属附魔")
+                            && twoCropsText.contains("附魔书"),
+                    "Unlocked crop pages should contain effects and crafting information");
+            helper.assertTrue(!twoCropsText.contains("土豆 · 作用") && !twoCropsText.contains("小麦 · 作用"),
+                    "Unrecorded crops must not appear in the generated pages");
+
+            player.getInventory().setItem(2, new ItemStack(Items.POTATO));
+            helper.assertTrue(GuideKnowledge.discover(player, guide), "Potato should unlock its five pages");
+            WrittenBookContent threeCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn");
+            helper.assertTrue(threeCrops.getPages(true).size() == 18,
+                    "Three recorded crops should generate eighteen pages");
+            String englishText = pagesText(GuidePages.create(GuideKnowledge.recordedMask(guide), "en_us"));
+            helper.assertTrue(englishText.contains("Potato · Effects") && englishText.contains("Carrot · Charm"),
+                    "English-language players should receive the English page text");
+            helper.assertTrue(!englishText.contains("土豆 · 作用"), "English pages should not mix in Chinese page text");
+
+            player.getInventory().setItem(3, new ItemStack(ModItems.DREAM_WHEAT_KING.get()));
+            helper.assertTrue(GuideKnowledge.discover(player, guide),
+                    "Obtaining a modded crop product such as a Dream Fruit King should unlock that crop");
+            helper.assertTrue((GuideKnowledge.recordedMask(guide) & GuideKnowledge.bit(CropFamily.WHEAT)) != 0,
+                    "The wheat page should be recorded from a Dream Wheat King");
+            WrittenBookContent allCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn");
+            helper.assertTrue(allCrops.getPages(true).size() == 23
+                            && pagesText(allCrops).contains("小麦 · 专属附魔"),
+                    "All four recorded crops should generate 23 pages, including the wheat enchantment page");
+        }
+
+        private String pagesText(WrittenBookContent content) {
+            StringBuilder builder = new StringBuilder();
+            for (Component page : content.getPages(true)) {
+                builder.append(page.getString()).append('\n');
+            }
+            return builder.toString();
+        }
+
+        private boolean hasEffect(FakePlayer player, Holder<MobEffect> effect, int amplifier) {
+            MobEffectInstance instance = player.getEffect(effect);
+            return instance != null && instance.getAmplifier() == amplifier && instance.getDuration() > 0;
+        }
+
+        private void testFoodComponentsAndRecipes() {
+            // 1.1.0: every Strange food has three distinct effects; Bountiful durations are extended.
+            assertFood(ModItems.STRANGE_CARROT.get(), 4, 6.4F,
+                    effect(MobEffects.HASTE, 12, 0),
+                    effect(MobEffects.NIGHT_VISION, 30, 0),
+                    effect(MobEffects.JUMP_BOOST, 12, 0));
+            assertFood(ModItems.BOUNTIFUL_CARROT.get(), 6, 12.0F,
+                    effect(MobEffects.HASTE, 90, 0));
+            assertFood(ModItems.STRANGE_GOLDEN_CARROT.get(), 8, 22.4F,
+                    effect(MobEffects.HASTE, 30, 2),
+                    effect(MobEffects.NIGHT_VISION, 60, 0),
+                    effect(MobEffects.JUMP_BOOST, 30, 1));
+            assertFood(ModItems.BOUNTIFUL_GOLDEN_CARROT.get(), 10, 32.0F,
+                    effect(MobEffects.HASTE, 240, 1));
+
+            assertFood(ModItems.STRANGE_POTATO.get(), 4, 6.4F,
+                    effect(MobEffects.SPEED, 12, 0),
+                    effect(MobEffects.HASTE, 15, 0),
+                    effect(MobEffects.ABSORPTION, 10, 0));
+            assertFood(ModItems.BOUNTIFUL_POTATO.get(), 6, 12.0F,
+                    effect(MobEffects.SPEED, 90, 0));
+            assertFood(ModItems.BAKED_STRANGE_POTATO.get(), 8, 22.4F,
+                    effect(MobEffects.SPEED, 30, 2),
+                    effect(MobEffects.HASTE, 30, 1),
+                    effect(MobEffects.ABSORPTION, 30, 0));
+            assertFood(ModItems.BAKED_BOUNTIFUL_POTATO.get(), 10, 30.0F,
+                    effect(MobEffects.SPEED, 240, 1));
+
+            assertFood(ModItems.STRANGE_BEETROOT.get(), 4, 6.4F,
+                    effect(MobEffects.REGENERATION, 4, 0),
+                    effect(MobEffects.RESISTANCE, 12, 0),
+                    effect(MobEffects.ABSORPTION, 10, 0));
+            assertFood(ModItems.BOUNTIFUL_BEETROOT.get(), 6, 12.0F,
+                    effect(MobEffects.REGENERATION, 40, 0));
+            assertFood(ModItems.ROASTED_STRANGE_BEETROOT.get(), 8, 22.4F,
+                    effect(MobEffects.REGENERATION, 7, 2),
+                    effect(MobEffects.RESISTANCE, 20, 1),
+                    effect(MobEffects.ABSORPTION, 20, 1));
+            assertFood(ModItems.ROASTED_BOUNTIFUL_BEETROOT.get(), 10, 30.0F,
+                    effect(MobEffects.REGENERATION, 90, 1));
+
+            assertFood(ModItems.STRANGE_BREAD.get(), 8, 19.2F,
+                    effect(MobEffects.ABSORPTION, 20, 1),
+                    effect(MobEffects.REGENERATION, 10, 0),
+                    effect(MobEffects.SPEED, 20, 0));
+            assertFood(ModItems.BOUNTIFUL_BREAD.get(), 10, 28.0F,
+                    effect(MobEffects.ABSORPTION, 240, 0));
+
+            // Four epic Dream Fruit Kings: high satiety and four distinct effects each.
+            assertFood(ModItems.DREAM_CARROT_KING.get(), 12, 36.0F,
+                    effect(MobEffects.HASTE, 90, 2),
+                    effect(MobEffects.NIGHT_VISION, 120, 0),
+                    effect(MobEffects.JUMP_BOOST, 90, 1),
+                    effect(MobEffects.ABSORPTION, 60, 1));
+            assertFood(ModItems.DREAM_POTATO_KING.get(), 12, 36.0F,
+                    effect(MobEffects.SPEED, 90, 2),
+                    effect(MobEffects.HASTE, 90, 1),
+                    effect(MobEffects.ABSORPTION, 60, 1),
+                    effect(MobEffects.RESISTANCE, 60, 0));
+            assertFood(ModItems.DREAM_BEETROOT_KING.get(), 12, 36.0F,
+                    effect(MobEffects.REGENERATION, 30, 1),
+                    effect(MobEffects.RESISTANCE, 90, 1),
+                    effect(MobEffects.ABSORPTION, 60, 1),
+                    effect(MobEffects.SPEED, 90, 0));
+            assertFood(ModItems.DREAM_WHEAT_KING.get(), 12, 36.0F,
+                    effect(MobEffects.ABSORPTION, 60, 2),
+                    effect(MobEffects.REGENERATION, 30, 1),
+                    effect(MobEffects.SPEED, 90, 1),
+                    effect(MobEffects.RESISTANCE, 90, 0));
+
+            helper.assertTrue(new ItemStack(ModItems.STRANGE_WHEAT.get()).get(DataComponents.FOOD) == null,
+                    "Strange Wheat sheaves must be an ingredient, not a directly edible plant");
+            helper.assertTrue(new ItemStack(ModItems.BOUNTIFUL_WHEAT.get()).get(DataComponents.FOOD) == null,
+                    "Bountiful Wheat sheaves must be an ingredient, not a directly edible plant");
+
+            // Apply the real Consumable component to a player and check hunger + effect.
+            FakePlayer player = freshPlayer();
+            player.getFoodData().setFoodLevel(6);
+            player.getFoodData().setSaturation(0.0F);
+            ItemStack meal = new ItemStack(ModItems.BAKED_STRANGE_POTATO.get());
+            Consumable consumable = meal.get(DataComponents.CONSUMABLE);
+            helper.assertTrue(consumable != null, "The baked potato must have a Consumable component");
+            if (consumable != null) {
+                consumable.onConsume(level, player, meal);
+            }
+            helper.assertTrue(player.getFoodData().getFoodLevel() == 14,
+                    "Eating one Baked Strange Potato from food level 6 should raise hunger by 8 to 14");
+            helper.assertTrue(player.getFoodData().getSaturationLevel() > 0.0F,
+                    "Eating an enhanced food should restore saturation");
+            MobEffectInstance speed = player.getEffect(MobEffects.SPEED);
+            helper.assertTrue(speed != null && speed.getAmplifier() == 2,
+                    "Baked Strange Potato should apply Speed III");
+            helper.assertTrue(speed != null && speed.getDuration() > 560 && speed.getDuration() <= 600,
+                    "Baked Strange Potato should apply about 30 seconds of Speed");
+            MobEffectInstance haste = player.getEffect(MobEffects.HASTE);
+            helper.assertTrue(haste != null && haste.getAmplifier() == 1,
+                    "Baked Strange Potato should also apply Haste II");
+            helper.assertTrue(haste != null && haste.getDuration() > 560 && haste.getDuration() <= 600,
+                    "Baked Strange Potato should apply about 30 seconds of Haste");
+            MobEffectInstance absorption = player.getEffect(MobEffects.ABSORPTION);
+            helper.assertTrue(absorption != null && absorption.getAmplifier() == 0,
+                    "Baked Strange Potato should also apply Absorption I");
+            helper.assertTrue(absorption != null && absorption.getDuration() > 560 && absorption.getDuration() <= 600,
+                    "Baked Strange Potato should apply about 30 seconds of Absorption");
+
+            // Bountiful keeps one primary effect, now with a much longer duration.
+            FakePlayer bountifulPlayer = freshPlayer();
+            bountifulPlayer.getFoodData().setFoodLevel(6);
+            bountifulPlayer.getFoodData().setSaturation(0.0F);
+            ItemStack bountifulMeal = new ItemStack(ModItems.BOUNTIFUL_GOLDEN_CARROT.get());
+            Consumable bountifulConsumable = bountifulMeal.get(DataComponents.CONSUMABLE);
+            helper.assertTrue(bountifulConsumable != null, "Bountiful Golden Carrot must have a Consumable component");
+            if (bountifulConsumable != null) {
+                bountifulConsumable.onConsume(level, bountifulPlayer, bountifulMeal);
+            }
+            helper.assertTrue(bountifulPlayer.getFoodData().getFoodLevel() == 16,
+                    "Eating one Bountiful Golden Carrot from food level 6 should raise hunger by 10 to 16");
+            MobEffectInstance longHaste = bountifulPlayer.getEffect(MobEffects.HASTE);
+            helper.assertTrue(longHaste != null && longHaste.getAmplifier() == 1,
+                    "Bountiful Golden Carrot should apply Haste II");
+            helper.assertTrue(longHaste != null && longHaste.getDuration() > 4700 && longHaste.getDuration() <= 4800,
+                    "Bountiful Golden Carrot should now apply four minutes of Haste II");
+            helper.assertTrue(bountifulPlayer.getEffect(MobEffects.NIGHT_VISION) == null
+                            && bountifulPlayer.getEffect(MobEffects.JUMP_BOOST) == null,
+                    "Bountiful Golden Carrot should keep only its long primary effect, without the Strange extras");
+
+            for (String recipeId : RECIPE_IDS) {
+                ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, id(recipeId));
+                helper.assertTrue(level.getServer().getRecipeManager().byKey(key).isPresent(),
+                        "Recipe should be loaded from the mod datapack: " + recipeId);
+            }
+        }
+
+        private void assertFood(Item item, int nutrition, float saturation, ExpectedEffect... expectedEffects) {
+            ItemStack stack = new ItemStack(item);
+            FoodProperties food = stack.get(DataComponents.FOOD);
+            helper.assertTrue(food != null, "Expected food component on " + item);
+            if (food == null) {
+                return;
+            }
+            helper.assertTrue(food.nutrition() == nutrition,
+                    "Wrong nutrition for " + item + ": " + food.nutrition() + ", expected " + nutrition);
+            helper.assertTrue(Math.abs(food.saturation() - saturation) < 0.01F,
+                    "Wrong saturation for " + item + ": " + food.saturation() + ", expected " + saturation);
+            helper.assertTrue(food.canAlwaysEat(), "Enhanced foods should be edible when full: " + item);
+
+            Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+            helper.assertTrue(consumable != null, "Expected Consumable component on " + item);
+            if (consumable == null) {
+                return;
+            }
+            ApplyStatusEffectsConsumeEffect applied = null;
+            for (ConsumeEffect consumeEffect : consumable.onConsumeEffects()) {
+                if (consumeEffect instanceof ApplyStatusEffectsConsumeEffect effectConsume) {
+                    applied = effectConsume;
+                    break;
+                }
+            }
+            helper.assertTrue(applied != null, "Expected an apply-effects consume effect on " + item);
+            if (applied == null) {
+                return;
+            }
+            helper.assertTrue(applied.probability() == 1.0F, "Enhanced food effects should be guaranteed: " + item);
+            helper.assertTrue(applied.effects().size() == expectedEffects.length,
+                    "Wrong number of potion effects on " + item + ": " + applied.effects().size()
+                            + ", expected " + expectedEffects.length);
+            if (applied.effects().size() != expectedEffects.length) {
+                return;
+            }
+            for (int i = 0; i < expectedEffects.length; i++) {
+                ExpectedEffect expected = expectedEffects[i];
+                MobEffectInstance instance = applied.effects().get(i);
+                helper.assertTrue(instance.is(expected.effect()),
+                        "Wrong potion effect #" + (i + 1) + " for " + item + ": " + instance);
+                helper.assertTrue(instance.getAmplifier() == expected.amplifier(),
+                        "Wrong amplifier for effect #" + (i + 1) + " on " + item + ": "
+                                + instance.getAmplifier() + ", expected " + expected.amplifier());
+                helper.assertTrue(instance.getDuration() == expected.durationTicks(),
+                        "Wrong duration for effect #" + (i + 1) + " on " + item + ": "
+                                + instance.getDuration() + ", expected " + expected.durationTicks());
+            }
+            long distinctEffects = applied.effects().stream().map(MobEffectInstance::getEffect).distinct().count();
+            helper.assertTrue(distinctEffects == applied.effects().size(),
+                    "All potion effect kinds on one food should be distinct: " + item);
+            // Strange foods have three effect kinds, Bountiful one, Dream Kings four.
+            if (item instanceof BountyFoodItem bountyFood) {
+                if (bountyFood.profile().kind() == VariantKind.STRANGE) {
+                    helper.assertTrue(expectedEffects.length == 3, "A Strange food must provide three effect kinds: " + item);
+                } else if (bountyFood.profile().kind() == VariantKind.BOUNTIFUL) {
+                    helper.assertTrue(expectedEffects.length == 1, "A Bountiful food must provide one long primary effect: " + item);
+                } else if (bountyFood.profile().kind() == VariantKind.KING) {
+                    helper.assertTrue(expectedEffects.length == 4, "A Dream Fruit King must provide four effect kinds: " + item);
+                }
+            }
+        }
+
+        private static ExpectedEffect effect(Holder<MobEffect> effect, int seconds, int amplifier) {
+            return new ExpectedEffect(effect, amplifier, seconds * 20);
+        }
+
+        private record ExpectedEffect(Holder<MobEffect> effect, int amplifier, int durationTicks) {
+        }
+
+        // ------------------------------------------------------------------
+        // World / inventory helpers
+        // ------------------------------------------------------------------
+
+        private BlockPos plant(int x, int z, BlockState cropState) {
+            helper.setBlock(x, 1, z, Blocks.FARMLAND.defaultBlockState());
+            helper.setBlock(x, 2, z, cropState);
+            return helper.absolutePos(new BlockPos(x, 2, z));
+        }
+
+        private void placeVariant(int x, int z, Block block) {
+            helper.setBlock(x, 1, z, Blocks.FARMLAND.defaultBlockState());
+            helper.setBlock(x, 2, z, block.defaultBlockState());
+        }
+
+        private void grow(BlockPos absoluteCropPos) {
+            BlockState state = level.getBlockState(absoluteCropPos);
+            helper.assertTrue(state.getBlock() instanceof CropBlock, "Expected a crop before growth, got " + state);
+            if (state.getBlock() instanceof CropBlock crop) {
+                // This is exactly the method called by bone meal; the mixin resolves variants at RETURN.
+                crop.growCrops(level, absoluteCropPos, state);
+            }
+        }
+
+        private BlockHitResult hit(BlockPos pos) {
+            return new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        }
+
+        private FakePlayer freshPlayer() {
+            FakePlayer player = FakePlayerFactory.getMinecraft(level);
+            player.getInventory().clearContent();
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            player.removeAllEffects();
+            player.setGameMode(GameType.SURVIVAL);
+            return player;
+        }
+
+        private int countPlayerItem(FakePlayer player, Item item) {
+            int count = 0;
+            for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+                if (stack.is(item)) {
+                    count += stack.getCount();
+                }
+            }
+            return count;
+        }
+
+        private AABB plotBounds() {
+            BlockPos min = helper.absolutePos(BlockPos.ZERO);
+            return new AABB(min).inflate(14.0D, 5.0D, 14.0D);
+        }
+
+        private int countGroundItems(Item item) {
+            int count = 0;
+            for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, plotBounds())) {
+                if (entity.getItem().is(item)) {
+                    count += entity.getItem().getCount();
+                }
+            }
+            return count;
+        }
+
+        private void discardGroundItems() {
+            for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, plotBounds())) {
+                entity.discard();
+            }
+        }
+
+        private void assertAreaAir(int originX, int originZ) {
+            for (int dx = 0; dx <= 1; dx++) {
+                for (int dz = 0; dz <= 1; dz++) {
+                    BlockPos pos = helper.absolutePos(new BlockPos(originX + dx, 2, originZ + dz));
+                    helper.assertTrue(level.getBlockState(pos).isAir(),
+                            "Expected air after harvest/pickup at " + pos + ", got " + level.getBlockState(pos));
+                }
+            }
+        }
+
+        private void clearPlot() {
+            for (int x = 0; x < PLOT_X; x++) {
+                for (int z = 0; z < PLOT_Z; z++) {
+                    for (int y = 0; y < PLOT_Y; y++) {
+                        helper.setBlock(x, y, z, Blocks.AIR);
+                    }
+                }
+            }
+            discardGroundItems();
+        }
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "GCG",
+    "GGG"
+  ],
+  "key": {
+    "G": "minecraft:gold_nugget",
+    "C": "bountyharvest:bountiful_carrot"
+  },
+  "result": {
+    "id": "bountyharvest:bountiful_golden_carrot"
+  }
+}

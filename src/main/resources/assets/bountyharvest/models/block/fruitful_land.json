@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "bountyharvest:block/fruitful_land_top",
+    "side": "bountyharvest:block/fruitful_land_side",
+    "bottom": "bountyharvest:block/fruitful_land_bottom"
+  }
+}

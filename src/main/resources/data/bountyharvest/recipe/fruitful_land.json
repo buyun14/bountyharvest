@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DBD",
+    "BKB",
+    "DBD"
+  ],
+  "key": {
+    "D": "minecraft:dirt",
+    "B": "minecraft:bone_meal",
+    "K": "#bountyharvest:dream_fruit_kings"
+  },
+  "result": {
+    "id": "bountyharvest:fruitful_land",
+    "count": 4
+  }
+}

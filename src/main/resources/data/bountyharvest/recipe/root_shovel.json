@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "I",
+    "W",
+    "S"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "W": "minecraft:wheat",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "bountyharvest:root_shovel"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "part=north_west": {
+      "model": "bountyharvest:block/king_potato_plant_north_west"
+    },
+    "part=north_east": {
+      "model": "bountyharvest:block/king_potato_plant_north_east"
+    },
+    "part=south_west": {
+      "model": "bountyharvest:block/king_potato_plant_south_west"
+    },
+    "part=south_east": {
+      "model": "bountyharvest:block/king_potato_plant_south_east"
+    }
+  }
+}

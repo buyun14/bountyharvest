@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "bountyharvest:block/bountiful_carrot_plant"
+  }
+}

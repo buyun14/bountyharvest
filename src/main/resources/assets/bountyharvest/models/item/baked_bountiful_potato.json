@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "bountyharvest:item/baked_bountiful_potato"
+  }
+}

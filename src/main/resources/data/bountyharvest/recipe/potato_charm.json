@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "bountyharvest:dream_potato_king",
+    "minecraft:gold_nugget",
+    "minecraft:gold_nugget",
+    "minecraft:gold_nugget",
+    "minecraft:gold_nugget",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "bountyharvest:potato_charm"
+  }
+}

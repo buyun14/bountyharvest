@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 100,
+  "experience": 0.35,
+  "ingredient": "bountyharvest:strange_beetroot",
+  "result": {
+    "id": "bountyharvest:roasted_strange_beetroot"
+  }
+}

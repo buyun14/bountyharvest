@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "bountyharvest:block/king_carrot_plant_north_west"
+  }
+}

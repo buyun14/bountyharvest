@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "bountyharvest:item/king_wheat_plant"
+  }
+}

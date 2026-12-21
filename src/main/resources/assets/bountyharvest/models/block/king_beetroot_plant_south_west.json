@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "bountyharvest:block/king_beetroot_plant_south_west"
+  }
+}
