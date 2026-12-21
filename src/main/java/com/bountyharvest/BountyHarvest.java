@@ -9,6 +9,7 @@ import com.bountyharvest.registry.ModBlocks;
 import com.bountyharvest.registry.ModCreativeTabs;
 import com.bountyharvest.registry.ModDataComponents;
 import com.bountyharvest.registry.ModItems;
+import com.bountyharvest.registry.ModMobEffects;
 import com.bountyharvest.test.ModGameTests;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
@@ -27,6 +28,7 @@ public final class BountyHarvest {
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModDataComponents.COMPONENTS.register(modEventBus);
+        ModMobEffects.MOB_EFFECTS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
 
         container.registerConfig(ModConfig.Type.SYNCED, BountyConfig.SPEC);
@@ -37,6 +39,8 @@ public final class BountyHarvest {
         NeoForge.EVENT_BUS.addListener(CharmRuntime::onXpChange);
         NeoForge.EVENT_BUS.addListener(HarvestEvents::onDrops);
         NeoForge.EVENT_BUS.addListener(HarvestEvents::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(HarvestEvents::onLivingDamage);
+        NeoForge.EVENT_BUS.addListener(HarvestEvents::onArrowLoose);
         NeoForge.EVENT_BUS.addListener(GuideKnowledge::onPlayerTick);
 
         LOGGER.info("丰穗物语正在萌发……");

@@ -50,6 +50,65 @@ def model_ref(item_id: str):
     return {"type": "minecraft:model", "model": f"{NS}:item/{item_id}"}
 
 
+# Relative to the vanilla crop cross (16x16): strange keeps the natural size,
+# bountiful fills more of the block and Fruit Kings grow beyond one cell.
+CROP_MODEL_SCALE = {"bountiful": 1.14, "king": 1.28}
+
+
+def crop_model(block_id: str, scale: float):
+    """A crop-style four-plane cross scaled around the block centre."""
+    def sx(value):
+        return round(8.0 + (value - 8.0) * scale, 4)
+
+    def sy(value):
+        # Keep the root anchored at y=-1 (the vanilla crop cross bottom).
+        return round(-1.0 + (value + 1.0) * scale, 4)
+
+    low, high = sx(0), sx(16)
+    top = sy(15)
+    return {
+        "ambientocclusion": False,
+        "textures": {
+            "particle": "#crop",
+            "crop": f"{NS}:block/{block_id}",
+        },
+        "elements": [
+            {
+                "from": [sx(4), -1, low], "to": [sx(4), top, high],
+                "shade_direction_override": "up",
+                "faces": {
+                    "west": {"uv": [0, 0, 16, 16], "texture": "#crop"},
+                    "east": {"uv": [16, 0, 0, 16], "texture": "#crop"},
+                },
+            },
+            {
+                "from": [sx(12), -1, low], "to": [sx(12), top, high],
+                "shade_direction_override": "up",
+                "faces": {
+                    "west": {"uv": [16, 0, 0, 16], "texture": "#crop"},
+                    "east": {"uv": [0, 0, 16, 16], "texture": "#crop"},
+                },
+            },
+            {
+                "from": [low, -1, sx(4)], "to": [high, top, sx(4)],
+                "shade_direction_override": "up",
+                "faces": {
+                    "north": {"uv": [0, 0, 16, 16], "texture": "#crop"},
+                    "south": {"uv": [16, 0, 0, 16], "texture": "#crop"},
+                },
+            },
+            {
+                "from": [low, -1, sx(12)], "to": [high, top, sx(12)],
+                "shade_direction_override": "up",
+                "faces": {
+                    "north": {"uv": [16, 0, 0, 16], "texture": "#crop"},
+                    "south": {"uv": [0, 0, 16, 16], "texture": "#crop"},
+                },
+            },
+        ],
+    }
+
+
 def item_name_key(item_id: str, lang: str) -> str:
     # Block items use the block description id because Item.Properties#useBlockDescriptionPrefix is used.
     if item_id in BLOCK_ITEM_IDS:
@@ -79,19 +138,21 @@ def generate_models():
             write_json(ASSETS / "blockstates" / f"{block_id}.json", {
                 "variants": {"": {"model": f"{NS}:block/{block_id}"}},
             })
-            write_json(ASSETS / "models/block" / f"{block_id}.json", {
-                "parent": "minecraft:block/crop",
-                "textures": {"crop": f"{NS}:block/{block_id}"},
-            })
+            if kind in CROP_MODEL_SCALE:
+                write_json(ASSETS / "models/block" / f"{block_id}.json",
+                           crop_model(block_id, CROP_MODEL_SCALE[kind]))
+            else:
+                write_json(ASSETS / "models/block" / f"{block_id}.json", {
+                    "parent": "minecraft:block/crop",
+                    "textures": {"crop": f"{NS}:block/{block_id}"},
+                })
         block_id = f"king_{crop}_plant"
         variants = {}
         for part in PARTS:
             model_id = f"{block_id}_{part}"
             variants[f"part={part}"] = {"model": f"{NS}:block/{model_id}"}
-            write_json(ASSETS / "models/block" / f"{model_id}.json", {
-                "parent": "minecraft:block/crop",
-                "textures": {"crop": f"{NS}:block/{model_id}"},
-            })
+            write_json(ASSETS / "models/block" / f"{model_id}.json",
+                       crop_model(model_id, CROP_MODEL_SCALE["king"]))
         write_json(ASSETS / "blockstates" / f"{block_id}.json", {"variants": variants})
 
     write_json(ASSETS / "blockstates" / f"{FRUITFUL_LAND_ID}.json", {
@@ -328,11 +389,6 @@ def generate_enchantments():
                         "type": "minecraft:linear", "base": 0.5, "per_level_above_first": 0.5}},
                     "requirements": arrow_requirement,
                 }],
-                "minecraft:knockback": [{
-                    "effect": {"type": "minecraft:add", "value": {
-                        "type": "minecraft:linear", "base": 0.25, "per_level_above_first": 0.25}},
-                    "requirements": arrow_requirement,
-                }],
             },
             "max_cost": {"base": 45, "per_level_above_first": 8},
             "max_level": 3,
@@ -458,6 +514,7 @@ def generate_lang():
         "enchantment.bountyharvest.starch_strike": "淀粉重击",
         "enchantment.bountyharvest.crimson_draw": "甜根劲弦",
         "enchantment.bountyharvest.golden_harvest": "丰穗之触",
+        "effect.bountyharvest.crimson_rush": "甜根疾势",
     }
     en = {
         "itemGroup.bountyharvest": "Bounty Harvest",
@@ -514,6 +571,7 @@ def generate_lang():
         "enchantment.bountyharvest.starch_strike": "Starch Strike",
         "enchantment.bountyharvest.crimson_draw": "Crimson Draw",
         "enchantment.bountyharvest.golden_harvest": "Golden Harvest",
+        "effect.bountyharvest.crimson_rush": "Crimson Rush",
     }
     for lang, mapping, names in (("zh_cn", zh, item_names("zh_cn")), ("en_us", en, item_names("en_us"))):
         for item_id, name in names.items():

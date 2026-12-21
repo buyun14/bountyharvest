@@ -17,6 +17,7 @@ import com.bountyharvest.item.BountyFoodItem;
 import com.bountyharvest.item.FruitKingCharmItem;
 import com.bountyharvest.registry.ModBlocks;
 import com.bountyharvest.registry.ModItems;
+import com.bountyharvest.registry.ModMobEffects;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +41,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -66,6 +68,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 
 import java.util.List;
@@ -163,6 +166,7 @@ public final class ModGameTests {
                 testFruitfulLandGrowthAndBonuses();
                 clearPlot();
                 testCharmToggleAndInventoryUse();
+                testSwordAndBowEffects();
                 testGuideBookUnlocksPages();
                 clearPlot();
                 testFoodComponentsAndRecipes();
@@ -571,6 +575,56 @@ public final class ModGameTests {
             player.giveExperiencePoints(10);
             helper.assertTrue(mendingCharm.getDamageValue() == 10,
                     "Mending should spend 10 XP to repair 20 durability on an active inventory charm");
+        }
+
+        private void testSwordAndBowEffects() {
+            FakePlayer player = freshPlayer();
+            var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var starch = enchantments.getOrThrow(ModEnchantments.STARCH_STRIKE);
+
+            // Starch Strike III: 16% of the actual health damage is healed back.
+            player.setHealth(6.0F);
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            EnchantmentHelper.updateEnchantments(sword, mutable -> mutable.set(starch, 3));
+            player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+            float healed = HarvestEvents.applyStarchLifesteal(player, 10.0F);
+            helper.assertTrue(Math.abs(healed - 1.6F) < 0.001F,
+                    "Starch Strike III should heal 16% of 10 health damage: " + healed);
+            helper.assertTrue(Math.abs(player.getHealth() - 7.6F) < 0.001F,
+                    "Lifesteal should increase player health from 6 to 7.6, got " + player.getHealth());
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            helper.assertTrue(HarvestEvents.applyStarchLifesteal(player, 10.0F) == 0.0F,
+                    "A sword without Starch Strike should not heal");
+
+            // Crimson Draw stacks: each hit adds one stack, capped by bow level + 1.
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+            double baseSpeed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            int stacks = 0;
+            for (int i = 0; i < 5; i++) {
+                stacks = HarvestEvents.addCrimsonStack(player, 3);
+            }
+            helper.assertTrue(stacks == 4, "Crimson Draw III should cap Crimson Rush at four stacks");
+            MobEffectInstance rush = player.getEffect(ModMobEffects.CRIMSON_RUSH);
+            helper.assertTrue(rush != null && rush.getAmplifier() == 3
+                            && rush.getDuration() == HarvestEvents.CRIMSON_STACK_DURATION_TICKS,
+                    "Four Crimson Rush stacks should be amplifier III with an eight-second duration");
+            double expectedSpeed = baseSpeed * (1.0D + 0.03D * 4);
+            helper.assertTrue(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - expectedSpeed) < 1e-6D,
+                    "Four Crimson Rush stacks should add 12% movement speed");
+
+            ArrowLooseEvent loose = new ArrowLooseEvent(player, new ItemStack(Items.BOW), level, 4);
+            NeoForge.EVENT_BUS.post(loose);
+            helper.assertTrue(loose.getCharge() == 20,
+                    "Four Crimson Rush stacks should add 16 virtual charge ticks to a 4-tick draw, got " + loose.getCharge());
+
+            player.removeAllEffects();
+            int lowStacks = 0;
+            for (int i = 0; i < 5; i++) {
+                lowStacks = HarvestEvents.addCrimsonStack(player, 1);
+            }
+            helper.assertTrue(lowStacks == 2, "Crimson Draw I should cap Crimson Rush at two stacks");
+            player.removeAllEffects();
         }
 
         private void testGuideBookUnlocksPages() {

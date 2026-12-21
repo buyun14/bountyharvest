@@ -5,10 +5,12 @@ import com.bountyharvest.crop.HarvestDrops;
 import com.bountyharvest.crop.KingCluster;
 import com.bountyharvest.crop.KingPart;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +43,31 @@ public final class KingPlantBlock extends VegetationBlock {
 
     public CropFamily family() {
         return family;
+    }
+
+    /**
+     * Client-side royal sparkle dust. Each cell occasionally emits one of three
+     * colours, complementing the painted sparkle pixels in the 16x16 textures.
+     */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (random.nextFloat() >= 0.16F) {
+            return;
+        }
+        double x = pos.getX() + 0.15D + random.nextDouble() * 0.7D;
+        double y = pos.getY() + 0.55D + random.nextDouble() * 0.55D;
+        double z = pos.getZ() + 0.15D + random.nextDouble() * 0.7D;
+        var particle = switch (random.nextInt(3)) {
+            case 0 -> ParticleTypes.END_ROD;
+            case 1 -> ParticleTypes.HAPPY_VILLAGER;
+            default -> ParticleTypes.WITCH;
+        };
+        level.addParticle(
+                particle, x, y, z,
+                (random.nextDouble() - 0.5D) * 0.02D,
+                0.02D + random.nextDouble() * 0.02D,
+                (random.nextDouble() - 0.5D) * 0.02D
+        );
     }
 
     @Override

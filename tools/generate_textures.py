@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 ITEM_TEX = ROOT / "src/main/resources/assets/bountyharvest/textures/item"
 BLOCK_TEX = ROOT / "src/main/resources/assets/bountyharvest/textures/block"
+MOB_EFFECT_TEX = ROOT / "src/main/resources/assets/bountyharvest/textures/mob_effect"
 PREVIEW = ROOT / "docs/preview"
 
 SIZE = 16
@@ -144,11 +145,14 @@ def guide_book_icon():
     return img
 
 
-def block_plant(kind, crop, king=False, part=""):
+KING_PARTS = ("north_west", "north_east", "south_west", "south_east")
+BERRY = ".33. 3432 2321 .11."
+SPARKLE = ".4. 434 .4."
+
+
+def plant_base(crop, leaf, ramp):
+    """The collaborator's 16x16 plant silhouette with configurable palettes."""
     img = new()
-    odd = kind == "strange"
-    leaf = "mint" if odd else "leaf"
-    ramp = ODD[crop] if odd else crop
     if crop == "wheat":
         for x, y in ((0, 4), (5, 1), (10, 3)):
             stamp(img, x, y, EAR + " ..2 ..2 ..2 ..2 ..2 ..2 ..2", ramp)
@@ -174,17 +178,85 @@ def block_plant(kind, crop, king=False, part=""):
         }[crop]
         for x, y in ((1, 10), (9, 10), (5, 9)):
             stamp(img, x, y, fruit, ramp)
-    if odd:
-        stamp(img, 1, 0, ".3 343 .3", "violet", False)
+    return img
+
+
+def block_plant(kind, crop, king=False, part=""):
+    """strange = recoloured, bountiful = original colours, king = vivid + sparkles."""
     if king:
+        index = KING_PARTS.index(part) if part in KING_PARTS else 0
+        leaf = ("leaf", "mint", "leaf", "mint")[index]
+        ramp = (crop, "gold", ODD[crop], crop)[index]
+        img = plant_base(crop, leaf, ramp)
+
+        # A coloured berry cluster makes every single king tile polychromatic;
+        # the four cells then differ in their main/leaf palette and accents.
+        accents = (
+            (ODD[crop], "gold", "cyan"),
+            (crop, "violet", "mint"),
+            ("gold", crop, "cyan"),
+            (ODD[crop], "gold", "violet"),
+        )[index]
+        accent_positions = (
+            ((0, 5), (11, 4), (7, 6)),
+            ((0, 4), (11, 5), (6, 7)),
+            ((1, 5), (11, 5), (7, 6)),
+            ((0, 5), (11, 4), (7, 6)),
+        )[index]
+        if crop == "wheat":
+            # Extra ears in accent hues make the golden stalk busier than a bountiful one.
+            for (x, y), accent in zip(((1, 6), (6, 5), (11, 6)), accents[:2]):
+                stamp(img, x, y, EAR + " ..2 ..2 ..2 ..2", accent)
+        else:
+            for (x, y), accent in zip(accent_positions, accents):
+                stamp(img, x, y, BERRY, accent, False)
+
         if "south" in part:
             img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        stamp(img, 8 if "west" in part else 1, 1, CROWN, "gold")
+        crown_x = 8 if "west" in part else 1
+        stamp(img, crown_x, 1, CROWN, "gold")
+        # Small coloured gems on the crown.
+        stamp(img, crown_x + 3, 2, "4", "cyan" if index % 2 == 0 else "violet", False)
+        stamp(img, crown_x + 1, 4, "4", "violet" if index % 2 == 0 else "cyan", False)
+        # Hand-placed sparkles echo the ambient END_ROD / WITCH particles.
+        sparkle_positions = (
+            ((0, 0), (13, 6), (2, 12)),
+            ((13, 0), (1, 6), (11, 12)),
+            ((0, 13), (13, 1), (2, 6)),
+            ((12, 13), (0, 1), (14, 6)),
+        )[index]
+        colors = ("gold", "cyan", "violet")
+        for (x, y), color in zip(sparkle_positions, colors):
+            stamp(img, x, y, SPARKLE, color, False)
+        return img
+
+    odd = kind == "strange"
+    leaf = "mint" if odd else "leaf"
+    ramp = ODD[crop] if odd else crop
+    img = plant_base(crop, leaf, ramp)
+    if odd:
+        stamp(img, 1, 0, ".3 343 .3", "violet", False)
+    if kind == "bountiful":
+        # Original colours, original ramp: the larger silhouette is carried by
+        # the scaled block model and the full-size plant icon.
+        if crop == "wheat":
+            stamp(img, 3, 6, EAR + " ..2 ..2 ..2 ..2", ramp)
+        else:
+            fruit = {
+                "carrot": ".332. .4321 33221 32211 .221 .21",
+                "potato": "..332 .34332 332222 222211 .1111",
+                "beetroot": ".3322 343221 322221 .1211 ...1",
+            }[crop]
+            stamp(img, 5, 6, fruit, ramp)
     return img
 
 
 def plant_icon(crop, kind, king):
     img = block_plant(kind, crop, king)
+    if kind != "strange":
+        # Bountiful and king plants keep the full 16x16 silhouette, so their
+        # inventory icon is visibly larger than the strange plant's icon.
+        return img
     img = img.resize((14, 13), Image.Resampling.NEAREST)
     rooted = new()
     rooted.alpha_composite(img, (1, 0))
@@ -216,6 +288,23 @@ def fruitful_land_textures():
                     stamp(img, x, y, "32", "wheat", False)
         textures["fruitful_land_" + face] = img
     return textures
+
+
+def crimson_rush_icon():
+    """18x18 HUD icon for the stacking bow-hit effect."""
+    img = Image.new("RGBA", (18, 18), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Warm speed streaks trailing behind the arrow.
+    for y, color, end in ((4, "#ffcf62", 8), (9, "#ff7d3d", 10), (14, "#a63350", 7)):
+        d.line((1, y, end, y), fill=color, width=2)
+    # A rose-coloured arrowhead with a gold inset and dark contour.
+    d.polygon([(5, 2), (16, 9), (5, 16), (8, 9)], fill="#3a1523")
+    d.polygon([(6, 4), (14, 9), (6, 14), (8, 9)], fill="#c23858")
+    d.polygon([(8, 6), (12, 9), (8, 12), (9, 9)], fill="#ffd66b")
+    d.point((14, 9), fill="#fff5c8")
+    d.point((3, 2), fill="#b7fff0")
+    d.point((3, 16), fill="#e4c5ff")
+    return img
 
 
 def save(img: Image.Image, directory: Path, name: str):
@@ -272,6 +361,9 @@ def main():
 
     for name, img in {**items, **plant_items}.items():
         save(img, ITEM_TEX, name)
+    effect_icons = {"crimson_rush": crimson_rush_icon()}
+    for name, img in effect_icons.items():
+        save(img, MOB_EFFECT_TEX, name)
 
     # --- block textures ---
     block_textures = {}
@@ -302,6 +394,7 @@ def main():
     make_sheet([(k, block_textures[k]) for k in ("fruitful_land_top", "fruitful_land_side", "fruitful_land_bottom")],
                3, 144, 8, PREVIEW / "fruitful_land.png")
     make_sheet([("guide_book", items["guide_book"])], 1, 144, 8, PREVIEW / "guide_book.png")
+    make_sheet([("crimson_rush", effect_icons["crimson_rush"])], 1, 160, 8, PREVIEW / "crimson_rush.png")
     # a reference render of a 2x2 king top view for the README
     king_crops = []
     for crop in CROPS:
@@ -314,7 +407,8 @@ def main():
     for i, tile in enumerate(king_crops):
         sheet.alpha_composite(tile, (8 + i * 212, 14))
     sheet.save(PREVIEW / "king_clusters.png")
-    print("generated", len(items), "item icons,", len(plant_items), "plant icons,", len(block_textures), "block textures")
+    print("generated", len(items), "item icons,", len(plant_items), "plant icons,", len(block_textures),
+          "block textures,", len(effect_icons), "mob effect icons")
 
 
 if __name__ == "__main__":

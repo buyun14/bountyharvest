@@ -80,8 +80,13 @@ def main():
                 check(variants[""]["model"] == f"bountyharvest:block/{block_id}", f"bad block model ref {block_id}")
             if model_path.exists():
                 model = load(model_path)
-                check(model["parent"] == "minecraft:block/crop", f"unexpected parent for {block_id}")
-                check(model["textures"]["crop"] == f"bountyharvest:block/{block_id}", f"bad crop texture ref {block_id}")
+                if kind in ga.CROP_MODEL_SCALE:
+                    check(model == ga.crop_model(block_id, ga.CROP_MODEL_SCALE[kind]),
+                          f"bad enlarged crop model for {block_id}")
+                else:
+                    check(model["parent"] == "minecraft:block/crop", f"unexpected parent for {block_id}")
+                    check(model["textures"]["crop"] == f"bountyharvest:block/{block_id}",
+                          f"bad crop texture ref {block_id}")
 
         block_id = f"king_{crop}_plant"
         blockstate_path = ASSETS / "blockstates" / f"{block_id}.json"
@@ -100,9 +105,8 @@ def main():
                 check(texture_path.exists(), f"missing king block texture {model_id}")
                 if model_path.exists():
                     model = load(model_path)
-                    check(model["parent"] == "minecraft:block/crop", f"unexpected king parent {model_id}")
-                    check(model["textures"]["crop"] == f"bountyharvest:block/{model_id}",
-                          f"bad king texture ref {model_id}")
+                    check(model == ga.crop_model(model_id, ga.CROP_MODEL_SCALE["king"]),
+                          f"bad enlarged king model {model_id}")
 
     # The Fruitful Land block uses a normal full-cube block model and its item
     # definition points straight at that model.
@@ -120,10 +124,12 @@ def main():
 
     # Textures.
     png_files = sorted((ASSETS / "textures").rglob("*.png"))
-    check(len(png_files) == 65, f"expected 65 textures, found {len(png_files)}")
+    check(len(png_files) == 66, f"expected 66 textures, found {len(png_files)}")
     for path in png_files:
         with Image.open(path) as image:
-            check(image.size == (16, 16), f"texture is not 16x16: {path.name} {image.size}")
+            expected_size = (18, 18) if "mob_effect" in path.parts else (16, 16)
+            check(image.size == expected_size,
+                  f"texture has wrong size: {path.name} {image.size}, expected {expected_size}")
             check(image.mode == "RGBA", f"texture is not RGBA: {path.name} {image.mode}")
             check(image.getbbox() is not None, f"texture is fully transparent: {path.name}")
 
@@ -207,6 +213,14 @@ def main():
             check(definition.get("effects") == {}, f"unexpected passive effect in {path.name}")
             continue
         check(bool(definition.get("effects")), f"missing effects for enchantment {path.name}")
+        if path.stem == "crimson_draw":
+            check("minecraft:damage" in definition.get("effects", {}),
+                  "Crimson Draw must keep its arrow damage bonus")
+            check("minecraft:knockback" not in definition.get("effects", {}),
+                  "Crimson Draw's old knockback effect must be removed")
+        if path.stem == "starch_strike":
+            check("minecraft:damage" in definition.get("effects", {}),
+                  "Starch Strike must keep its melee damage bonus")
 
     # Tags.
     tag = load(RES / "data/minecraft/tags/item/shovels.json")
@@ -250,6 +264,7 @@ def main():
         "tooltip.bountyharvest.guide.hint", "tooltip.bountyharvest.guide.progress",
         "message.bountyharvest.charm.activated", "message.bountyharvest.charm.deactivated",
         "message.bountyharvest.guide.unlocked",
+        "effect.bountyharvest.crimson_rush",
         "bountyharvest.configuration.fruitful_land",
         "bountyharvest.configuration.fruitful_land.strangeBonus",
         "bountyharvest.configuration.fruitful_land.strangeBonus.tooltip",
@@ -270,7 +285,8 @@ def main():
     print("RESOURCE VALIDATION PASSED")
     print(f"  item definitions: {len(ga.ALL_ITEMS)}")
     print("  blockstates: 13 (8 single-variant + 4 four-part kings + 1 Fruitful Land)")
-    print(f"  textures: {len(png_files)} (16x16 RGBA)")
+    small_textures = sum(1 for path in png_files if "mob_effect" not in path.parts)
+    print(f"  textures: {len(png_files)} ({small_textures} x 16x16 + {len(png_files) - small_textures} x 18x18 RGBA)")
     print(f"  recipes: {len(recipe_files)}")
     print(f"  recipe advancements: {len(advancement_files)}")
     print(f"  enchantments: {len(enchantment_files)}")

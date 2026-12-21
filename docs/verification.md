@@ -1,6 +1,117 @@
 # 验证记录
 
-## 2.2.0
+## 2.4.0
+
+验证日期：2026-12-21（Asia/Shanghai）
+
+本版保留协作者 2.2.0 和 2.3.0 的外观改动，重做剑、弓两件附魔的实际效果：
+
+- **淀粉重击（剑）**：保留数据驱动的额外近战伤害 +0.75 / +1.25 / +1.75；`HarvestEvents` 在服务端 `LivingDamageEvent.Post` 中处理玩家直接近战命中，按目标实际损失的生命值回复 **8% / 12% / 16%**。满血或未造成实际生命伤害时不治疗。
+- **甜根劲弦（弓）**：保留命中额外伤害 +0.5 / +1.0 / +1.5；旧的 `minecraft:knockback` JSON 效果已删除。箭矢命中时施加玩家状态效果 **甜根疾势**（`bountyharvest:crimson_rush`），I/II/III 级附魔分别最多叠 **2 / 3 / 4 层**，持续 **8 秒**并逐次刷新。每层通过属性修饰器提高基础移速的 3%；每层还在 `ArrowLooseEvent` 中给蓄力条加 4 个等效 tick（20 tick 满弓在 4 层时只需实际拉弓 4 tick）。每次有效命中增加一层，达到等级上限后只刷新时间。
+- 甜根疾势是独立注册的可见 MobEffect，带有 18×18 的原创箭头/速度线图标和中英文名称“甜根疾势 / Crimson Rush”。它不与原版迅捷相互覆盖，移速按原版属性修饰规则合并。
+
+### 构建与测试
+
+```text
+gradle --init-script tools/neoforge-mirror.init.gradle build --console=plain --no-configuration-cache --no-watch-fs
+> Task :runJUnit
+[         7 tests successful      ]
+[         0 tests failed          ]
+BUILD SUCCESSFUL in 7s
+
+gradle --init-script tools/neoforge-mirror.init.gradle runGameTestServer --console=plain --no-configuration-cache --no-watch-fs
+========= 2 GAME TESTS COMPLETE IN 1.139 s ======================
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 17s
+```
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `bountyharvest-2.4.0-neoforge-26.3.jar` |
+| 大小 | 231,996 字节 |
+| SHA-256 | `66872550B350377A81197DFA40D4EEA9B69D2E9E7E9FF9B95D2CEF220C2730B7` |
+| jar 条目总数 / class 文件 | 355 / 45 |
+| 模组贴图 | 66 张：65 张 16×16 + 1 张 18×18 的 MobEffect 图标 |
+| 物品定义 / 方块状态 | 39 / 13 |
+| 配方 / 解锁进度 / 自定义附魔 | 35 / 35 / 4 |
+| 中英文语言键 | 各 96 个，键集合一致 |
+
+`tools/validate_resources.py` 通过；最终输出：
+
+```text
+RESOURCE VALIDATION PASSED
+  item definitions: 39
+  blockstates: 13 (8 single-variant + 4 four-part kings + 1 Fruitful Land)
+  textures: 66 (65 x 16x16 + 1 x 18x18 RGBA)
+  recipes: 35
+  recipe advancements: 35
+  enchantments: 4
+  lang keys: zh_cn=96, en_us=96 (identical sets)
+```
+
+新增的 `testSwordAndBowEffects` 断言：淀粉重击 III 对 10 点实际生命伤害回复 1.6 生命、无附魔剑不回血；甜根疾势在弓 III 时连续叠加 5 次后停在 4 层、时长为 160 tick、移动速度属性为基础值的 1.12 倍；通过 `NeoForge.EVENT_BUS` 发布 4 tick 的 `ArrowLooseEvent` 后 charge 变为 20（满弓）；弓 I 时最多 2 层。另验证自定义附魔注册、适用装备、35 个配方、甜根壁垒护盾和丰穗之触矿石掉落等旧断言仍全部通过。静态校验同时确认：`starch_strike`/`crimson_draw` 仍有 `minecraft:damage`，`crimson_draw` 已不再含 `minecraft:knockback`，中英文均有甜根疾势名称与图标。
+
+本版未在图形客户端手动试玩；效果图标 HUD 显示、真实箭矢命中的客户端视觉与粒子只做了注册/静态校验。GameTest 直接调用吸血和叠层辅助方法，并发布 `ArrowLooseEvent` 验证已注册的监听器；没有构造真实近战/箭矢 `LivingDamageEvent.Post` 去覆盖来源判定分支。2.3.0 的变体外观、2.2.0 的丰穗之触/甜根壁垒与 2.1.0 的护符/手记逻辑均保持不变。
+
+## 2.3.0
+
+验证日期：2026-12-21（Asia/Shanghai）
+
+| 项目 | 版本 |
+|---|---|
+| 操作系统 | Windows 11 x64 |
+| Gradle | 9.2.1 |
+| JDK（Gradle 与游戏） | Microsoft OpenJDK 25.0.5.1 LTS |
+| Minecraft | 26.3 |
+| NeoForge | 26.3.0.119 |
+| 模组 | bountyharvest 2.3.0 |
+
+本版以协作者上传的 **2.2.0** 为基线（保留其 16×16 材质、丰穗之触矿石掉作物、甜根壁垒周期护盾、丰穗手记与主模组旧测试），只改动三类变体植株的贴图/模型几何与果王粒子。
+
+### 构建与测试
+
+```text
+gradle --init-script tools/neoforge-mirror.init.gradle build --console=plain --no-configuration-cache --no-watch-fs
+
+> Task :runJUnit
+[         7 tests successful      ]
+[         0 tests failed          ]
+BUILD SUCCESSFUL in 36s
+
+gradle --init-script tools/neoforge-mirror.init.gradle runGameTestServer --console=plain --no-configuration-cache --no-watch-fs
+========= 2 GAME TESTS COMPLETE IN 1.087 s ======================
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 21s
+```
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `bountyharvest-2.3.0-neoforge-26.3.jar` |
+| 大小 | 226,478 字节 |
+| SHA-256 | `242592D6F97EAA7982023680BD244C7EE53ECAAF2C0A92BE50C3BD7656CA40DC` |
+| jar 条目总数 | 351 |
+| class 文件 | 43 |
+| 模组贴图 | 65 张，均为 16×16 RGBA PNG |
+| 物品定义 / 方块状态 | 39 / 13 |
+| 配方 / 解锁进度 / 自定义附魔 | 35 / 35 / 4 |
+| 中英文语言键 | 各 95 个，键集合一致 |
+
+从 jar 的 `META-INF/neoforge.mods.toml` 读出：`modId="bountyharvest"`、`version="2.3.0"`、`displayName="丰穗物语"`。GameTest 包含 2.2.0 新增的甜根壁垒护盾/丰穗之触矿石掉落断言，以及原 2.1.0 的护符、经验修补、丰穗手记和全部 35 个配方加载断言；2 项必需测试全部通过。
+
+### 2.3.0 外观改动与校验
+
+- `tools/generate_textures.py` 重新生成 26 个物品图标、12 个植株图标与 27 个方块纹理，保持协作者 2.2.0 的 16×16 像素风与调色板：
+  - 奇异植株沿用异色主调（胡萝卜/小麦青色、土豆蓝色、甜菜根紫色）与薄荷绿叶片，保留紫色芽标；
+  - 丰硕植株保持原色，额外叠一簇同色果实/麦穗，并使用满 16×16 的物品图标；
+  - 果王的四格分别使用原色 / 金色 / 异色调、绿叶 / 薄荷叶、彩色浆果或麦穗、金冠嵌色宝石与手绘星芒；`king_clusters.png` 等预览已重新生成并人工查看。
+- `tools/generate_assets.py` 的放大交叉模型：奇异仍继承原版 `minecraft:block/crop`；丰硕交叉模型放大 **1.14×**；果王四部分模型放大 **1.28×**。`tools/validate_resources.py` 对这两个型号的完整 `elements` 几何、坐标和贴图引用逐字段校验通过。模型放大是纯视觉，不改变碰撞、占格与收获机制。
+- `KingPlantBlock.animateTick` 已加入原版客户端粒子调用：每格每 tick 有 16% 概率生成 `END_ROD`、`HAPPY_VILLAGER` 或 `WITCH` 粒子，补充贴图上的手绘闪光点。此项属于客户端渲染路径，**没有在图形客户端中实际截图或手动试玩**；服务端 GameTest 与静态资源校验不能验证粒子的屏幕显示效果。
+- 运行 `tools/validate_resources.py`：通过；39 个物品定义、13 个方块状态、65 个 16×16 RGBA 纹理、35 个配方/进度、4 个自定义附魔、中英各 95 个语言键。
+- 额外保留了 2.2.0 的正向改动：丰穗之触在 `BlockDropsEvent` 中以 5%/10%/15% 额外掉落普通作物且精准采集无效；甜根壁垒在每 600 tick 的玩家 tick 检查中按装备件数提供吸收护盾。相应断言随 GameTest 通过。
+
+本版未修复/未验证：没有图形客户端手动试玩；没有对 16×16 贴图/放大模型/粒子在真实客户端的最终观感做屏幕级验证。精确的历史 2.2.0 和 2.1.0 记录见下。
+
+## 2.2.0 历史记录
 
 - Linux、Java 25、Gradle 9.2.1、NeoForge 26.3.0.119。构建使用本地缓存的 ModDevGradle 2.0.150 和同版本 NeoForge 的预构建 Minecraft 依赖，跳过 createMinecraftArtifacts。项目仍声明 2.0.151，未验证从空缓存构建。
 - 静态资源检查通过，65 张 16×16 RGBA 材质及全部 JSON 与安装包中的文件逐字节一致。已检查放大预览，尚未进行图形客户端试玩。

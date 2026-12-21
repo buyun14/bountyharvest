@@ -1,6 +1,141 @@
 {
-  "parent": "minecraft:block/crop",
+  "ambientocclusion": false,
   "textures": {
+    "particle": "#crop",
     "crop": "bountyharvest:block/king_wheat_plant_north_east"
-  }
+  },
+  "elements": [
+    {
+      "from": [
+        2.88,
+        -1,
+        -2.24
+      ],
+      "to": [
+        2.88,
+        19.48,
+        18.24
+      ],
+      "shade_direction_override": "up",
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#crop"
+        },
+        "east": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#crop"
+        }
+      }
+    },
+    {
+      "from": [
+        13.12,
+        -1,
+        -2.24
+      ],
+      "to": [
+        13.12,
+        19.48,
+        18.24
+      ],
+      "shade_direction_override": "up",
+      "faces": {
+        "west": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#crop"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#crop"
+        }
+      }
+    },
+    {
+      "from": [
+        -2.24,
+        -1,
+        2.88
+      ],
+      "to": [
+        18.24,
+        19.48,
+        2.88
+      ],
+      "shade_direction_override": "up",
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#crop"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#crop"
+        }
+      }
+    },
+    {
+      "from": [
+        -2.24,
+        -1,
+        13.12
+      ],
+      "to": [
+        18.24,
+        19.48,
+        13.12
+      ],
+      "shade_direction_override": "up",
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#crop"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#crop"
+        }
+      }
+    }
+  ]
 }
