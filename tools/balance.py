@@ -20,7 +20,7 @@ OPTIONS = {
         ("allowStackSameCharm", False, None, None, "允许同时激活同类护符，均扣耐久，效果按原版合并", "Allow duplicates; each drains, effects merge normally"),
         ("lowDurabilityPercent", 10, 0, 99, "低耐久提醒百分比，0 关闭", "Low durability warning percent; 0 disables"),
         ("refreshSeconds", 1, 1, 60, "护符效果刷新间隔（秒）", "Seconds between charm pulses"),
-        ("effectSeconds", 5, 1, 300, "每次护符效果持续时间（秒）", "Seconds of effect per charm pulse"),
+        ("effectSeconds", 5, 1, 300, "护符效果持续秒数，夜视至少持续刷新间隔加 11 秒", "Effect seconds per pulse. Night vision lasts at least the refresh interval plus 11 seconds"),
     ],
     "enchantment": [
         ("shieldIntervalSeconds", 30, 1, 3600, "护盾补满间隔（秒）", "Shield refill interval in seconds"),

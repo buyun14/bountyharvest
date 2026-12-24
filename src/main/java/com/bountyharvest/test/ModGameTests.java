@@ -527,6 +527,8 @@ public final class ModGameTests {
             helper.assertTrue(hasEffect(player, MobEffects.HASTE, 0), "Carrot charm should grant Haste I");
             helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION) != null, "Carrot charm should grant Night Vision");
             helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION).getAmplifier() == 0, "Night Vision should be level I");
+            helper.assertTrue(!player.getEffect(MobEffects.NIGHT_VISION).endsWithin(200 + 20),
+                    "Night vision must stay above the flashing threshold through the next pulse");
             helper.assertTrue(hasEffect(player, MobEffects.JUMP_BOOST, 0), "Carrot charm should grant Jump Boost I");
 
             var duplicate = new ItemStack(ModItems.CARROT_CHARM.get());
@@ -835,6 +837,7 @@ public final class ModGameTests {
                 BALANCE.LOW_DURABILITY_PERCENT.set(15);
                 BALANCE.MAX_ACTIVE_CHARMS.set(1);
                 BALANCE.EFFECT_SECONDS.set(7);
+                BALANCE.REFRESH_SECONDS.set(60);
                 FruitKingCharmItem.setActive(charm, true);
                 player.getInventory().setItem(5, charm);
                 helper.assertTrue(charm.getMaxDamage() == 100 && FruitKingCharmItem.warningThreshold(charm) == 15,
@@ -846,6 +849,12 @@ public final class ModGameTests {
                 player.getInventory().setItem(6, charm.copy());
                 helper.assertTrue(CharmRuntime.refresh(player) == 2 && player.getEffect(MobEffects.HASTE).getDuration() == 140,
                         "Duplicate policy and charm duration should be configurable");
+                helper.assertTrue(!player.getEffect(MobEffects.NIGHT_VISION).endsWithin(200 + 60 * 20),
+                        "Night vision should remain stable at the longest refresh interval");
+                BALANCE.EFFECT_SECONDS.set(90);
+                CharmRuntime.refresh(player);
+                helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION).getDuration() == 90 * 20,
+                        "A longer configured duration should be preserved");
                 player.removeAllEffects();
 
                 BALANCE.NUTRITION_MULTIPLIER.set(0.5);

@@ -49,8 +49,16 @@ public final class FruitKingCharmItem extends Item {
     }
 
     public record CharmEffect(Holder<MobEffect> effect, int amplifier) {
+        // GameRenderer pulses night vision at <= 200 ticks. Allow one extra second for delayed refreshes.
+        private static final int NIGHT_VISION_FADE_TICKS = 200;
+
         public MobEffectInstance instance() {
-            return new MobEffectInstance(effect, BALANCE.EFFECT_SECONDS.get() * 20, amplifier, true, true, true);
+            int ticks = BALANCE.EFFECT_SECONDS.get() * 20;
+            if (effect.equals(MobEffects.NIGHT_VISION)) {
+                int refreshTicks = BALANCE.REFRESH_SECONDS.get() * 20;
+                ticks = Math.max(ticks, refreshTicks + NIGHT_VISION_FADE_TICKS + 20);
+            }
+            return new MobEffectInstance(effect, ticks, amplifier, true, true, true);
         }
     }
 

@@ -54,7 +54,7 @@ public final class Balance {
                 .defineInRange("lowDurabilityPercent", 10, 0, 99);
         REFRESH_SECONDS = builder.comment("护符效果刷新间隔（秒）", "Seconds between charm pulses")
                 .defineInRange("refreshSeconds", 1, 1, 60);
-        EFFECT_SECONDS = builder.comment("每次护符效果持续时间（秒）", "Seconds of effect per charm pulse")
+        EFFECT_SECONDS = builder.comment("护符效果持续秒数，夜视至少持续刷新间隔加 11 秒", "Effect seconds per pulse. Night vision lasts at least the refresh interval plus 11 seconds")
                 .defineInRange("effectSeconds", 5, 1, 300);
         builder.pop();
         builder.push("enchantment");
