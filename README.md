@@ -2,13 +2,14 @@
 
 一个适用于 **Minecraft Java Edition 26.3** 的 **NeoForge** 种田扩展模组。它把“成熟的一刻”变成一次小小的开奖：混种会唤醒奇异植株，密集连作会养出丰硕植株，而当同一片 2×2 田里同时出现奇异与丰硕时，四株作物可能合而为一，长成果王。
 
-> 版本：2.7.3\
+> 版本：2.7.4\
 > 游戏：Minecraft Java Edition 26.3  
 > 加载器：NeoForge 26.3.0.119+  
 > 工具链：Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151  
 > 许可：MIT  
 > 所有贴图均为本项目原创像素画；没有使用《星布谷地》或《我的世界》原版贴图资源。
 
+> **2.7.4 · Added**　四种附魔书新增效果简述，按住 Shift 可在书和装备上查看当前等级详情。手记按生效的附魔定义显示剑、弓加伤。\
 > **2.7.3 · Fixed**　修复胡萝卜果王护符持续激活时夜视反复闪烁的问题。\
 > **2.7.2 更新**　补齐马、驴、骡和羊驼的变体喂食，兔子也能吃变体金胡萝卜。手记新增喂食和引诱提示。\
 > **2.7.1 修复**　主手持连根铲直接右键奇异、丰硕或果王植株即可收起整株，无需潜行。空手右键仍收获果实。\
@@ -30,7 +31,7 @@
 ## 安装
 
 1. 安装 **Minecraft Java Edition 26.3** 与 **NeoForge 26.3.0.119 或更高的 26.3 版本**。
-2. 将构建好的 `bountyharvest-2.7.3.jar` 放入实例的 `mods/` 文件夹。
+2. 将构建好的 `bountyharvest-2.7.4.jar` 放入实例的 `mods/` 文件夹。
 3. 多人游戏中，服务端和所有客户端都需要安装本模组（新增方块、物品与同步配置）。
 
 打包版的 JAR 在 release 目录。已发布版本可从 [GitHub Releases](https://github.com/buyun14/bountyharvest/releases/latest) 下载适用于 NeoForge 26.3 的 JAR 文件。
@@ -365,6 +366,8 @@ D B D
 
 *丰饶土地顶面 / 侧面 / 底面贴图。*
 
+附魔书默认显示简述，已附魔装备仅在按住 **Shift** 时补充详情。检测到 Enchantment Descriptions（enchdesc）时由它负责简述，丰穗物语保留 Shift 详情。如果关闭了该模组的简述，内置简述也不会显示。剑和弓读取已加载的加伤值，复杂效果无法解析时以文字代替数值。
+
 ### 9. 丰穗手记：随收获解锁的游戏内引导
 
 **丰穗手记**是一本能真正翻页的游戏内引导书。用 1 本书 + 1 根羽毛无序合成 1 本手记；它从一开始就能制作，也可以直接通过创造模式物品栏取得：
@@ -461,7 +464,7 @@ $env:JAVA_HOME = "C:\path\to\jdk-25"
 .\gradlew.bat build
 ```
 
-Linux/macOS 使用 `./gradlew build`。构建产物在 `build/libs/bountyharvest-2.7.3.jar`（不带 `-sources` 的 jar）。
+Linux/macOS 使用 `./gradlew build`。构建产物在 `build/libs/bountyharvest-2.7.4.jar`（不带 `-sources` 的 jar）。
 
 关于 26.3 构建的两个实际注意事项：
 

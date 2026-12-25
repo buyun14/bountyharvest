@@ -1,5 +1,12 @@
 # 验证记录
 
+## 2.7.4
+
+- 在独立 Linux 临时目录使用 Java 25、NeoForge 26.3.0.119 和 Gradle Wrapper 执行离线 clean build runGameTestServer，9 项 JUnit、2 项必测 GameTest 通过。测试通过后保存临时世界耗时较长，发送过终止信号，最终 Gradle 报告成功。单独执行离线 build 也成功，JAR 哈希一致。
+- GameTest 直接调用提示生成逻辑，检查四种附魔 I 至 III 级的数值与简述键、修改配置后的表现、装备 Shift 详情、混合附魔书、隐藏组件、原版附魔及第三方接管简述分支。
+- 资源校验通过，中英文各 199 键。核对了 Enchantment Descriptions 26.3.0.1 的 enchdesc 标识与 .desc 键格式。未启动图形客户端，未实测第三方模组同装。
+- 核对 JAR 元数据、客户端事件入口、通用提示类、手记类和语言文件。
+
 ## 2.7.3
 
 - 检查 Minecraft 26.3 客户端 GameRenderer，确认夜视剩余不超过 200 刻时亮度会周期变化。
