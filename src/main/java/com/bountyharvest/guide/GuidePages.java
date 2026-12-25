@@ -1,10 +1,18 @@
 package com.bountyharvest.guide;
 
 import static com.bountyharvest.config.BountyConfig.BALANCE;
+import static com.bountyharvest.enchantment.EnchantmentInfo.number;
+import static com.bountyharvest.enchantment.EnchantmentInfo.percent;
 
 import com.bountyharvest.config.BountyConfig;
 import com.bountyharvest.crop.CropFamily;
+import com.bountyharvest.enchantment.EnchantmentInfo;
+import com.bountyharvest.enchantment.ModEnchantments;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.item.component.WrittenBookContent;
 
@@ -55,7 +63,7 @@ public final class GuidePages {
                             "围上 8 个金粒做金胡萝卜，可引马、让驯服的成年马繁殖。",
                             "胡萝卜果王护符：梦幻胡萝卜果王 + 4 金粒 + 1 蜜脾。"),
                     page("胡萝卜 · 专属附魔",
-                            "甜根壁垒（附在盔甲上，最高 III）：所有穿戴盔甲的等级相加，每级提供 {hearts} 颗心护盾。",
+                            "甜根壁垒（附在盔甲上，最高 III）：每件提供 {hearts} 颗心护盾，可叠加。",
                             "每 {refill} 秒补满，持续 {ward} 秒。",
                             "附魔书：奇异胡萝卜→I；丰硕胡萝卜→II；梦幻果王→III。每次再加 1 本书。"),
                     page("胡萝卜 · 果王护符",
@@ -73,7 +81,7 @@ public final class GuidePages {
                             "烤土豆：把土豆放进熔炉、烟熏炉或营火。",
                             "土豆果王护符：梦幻土豆果王 + 4 金粒 + 1 蜜脾。"),
                     page("土豆 · 专属附魔",
-                            "淀粉重击（附在剑上，最高 III）：额外近战伤害 +{sword}；命中回复实际伤害的 {heal} 生命。",
+                            "淀粉重击（附在剑上，最高 III）：近战加伤 {sword}；命中回复实际伤害的 {heal} 生命。",
                             "附魔书：奇异土豆→I；丰硕土豆→II；梦幻果王→III。每次再加 1 本书。"),
                     page("土豆 · 果王护符",
                             "护符效果：迅捷 I、急迫 I、伤害吸收 I。",
@@ -90,7 +98,7 @@ public final class GuidePages {
                             "烤甜菜根：熔炉、烟熏炉或营火。汤里混入变体可恢复4秒，全用变体则40秒。",
                             "甜菜根果王护符：梦幻甜菜根果王 + 4 金粒 + 1 蜜脾。"),
                     page("甜菜根 · 专属附魔",
-                            "甜根劲弦（附在弓上，最高 III）：命中额外伤害 +{bow}。",
+                            "甜根劲弦（附在弓上，最高 III）：箭矢加伤 {bow}。",
                             "命中叠加甜根疾势：I/II/III 上限 {stacks} 层；每层蓄力 +{charge} tick、移速 +{speed}，持续 {rush} 秒。",
                             "附魔书：奇异甜菜根→I；丰硕甜菜根→II；梦幻果王→III。每次再加 1 本书。"),
                     page("甜菜根 · 果王护符",
@@ -130,7 +138,7 @@ public final class GuidePages {
                             "Ring a carrot with 8 gold nuggets to lure and breed horses.",
                             "Carrot Charm: 1 Dream Carrot King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Carrot · Enchantment",
-                            "Sweetroot Bulwark (armor, max III): total armor levels x {hearts} hearts.",
+                            "Sweetroot Bulwark (armor, max III): {hearts} hearts per piece, stacking.",
                             "Refreshes and refills every {refill}s; lasts {ward}s.",
                             "Book: Strange Carrot -> I; Bountiful Carrot -> II; Dream King -> III. Add 1 book each time."),
                     page("Carrot · Charm", "Charm: Haste I, Night Vision I, Jump Boost I.",
@@ -147,7 +155,7 @@ public final class GuidePages {
                             "Baked Potato: cook a potato in a furnace, smoker or campfire.",
                             "Potato Charm: 1 Dream Potato King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Potato · Enchantment",
-                            "Starch Strike (sword, max III): +{sword} melee damage; heals {heal} of health damage.",
+                            "Starch Strike (sword, max III): melee bonus {sword}; heals {heal} of health damage.",
                             "Book: Strange Potato -> I; Bountiful Potato -> II; Dream King -> III. Add 1 book each time."),
                     page("Potato · Charm", "Charm: Speed I, Haste I, Absorption I.",
                             "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
@@ -163,7 +171,7 @@ public final class GuidePages {
                             "Roast on a fire or in a smoker or furnace. Soup grants Regen for 4s with 1–5 variants, 40s with 6.",
                             "Beetroot Charm: 1 Dream Beetroot King + 4 Gold Nuggets + 1 Honeycomb."),
                     page("Beetroot · Enchantment",
-                            "Crimson Draw (bow, max III): +{bow} arrow damage. Hits build Crimson Rush ({stacks} stacks): +{charge} charge ticks and +{speed} speed each, {rush}s.",
+                            "Crimson Draw (bow, max III): arrow bonus {bow}. Hits build Crimson Rush ({stacks} stacks): +{charge} charge ticks and +{speed} speed each, {rush}s.",
                             "Book: Strange I; Bountiful II; Dream King III (1 book each)."),
                     page("Beetroot · Charm", "Charm: Regeneration I, Resistance I, Absorption I.",
                             "Right-click the charm in hand to toggle. An active charm works from any inventory slot; it loses 1 durability every {drain}s. Accepts Unbreaking and Mending."),
@@ -190,7 +198,7 @@ public final class GuidePages {
     private GuidePages() {
     }
 
-    public static WrittenBookContent create(int unlockedMask, String language) {
+    public static WrittenBookContent create(int unlockedMask, String language, RegistryAccess registries) {
         boolean zh = language != null && language.toLowerCase(Locale.ROOT).startsWith("zh");
         List<String> texts = new ArrayList<>();
         texts.add(intro(unlockedMask, zh));
@@ -201,7 +209,7 @@ public final class GuidePages {
         for (CropFamily family : CropFamily.values()) {
             if ((unlockedMask & GuideKnowledge.bit(family)) != 0) {
                 for (String page : (zh ? CROP_PAGES_ZH : CROP_PAGES_EN)[GuideKnowledge.index(family)]) {
-                    texts.add(resolve(page));
+                    texts.add(resolve(page, registries, zh));
                 }
             }
         }
@@ -218,10 +226,16 @@ public final class GuidePages {
         );
     }
 
-    private static String resolve(String page) {
+    private static String resolve(String page, RegistryAccess registries, boolean zh) {
+        if (page.contains("{sword}")) {
+            page = page.replace("{sword}", damageTiers(registries, ModEnchantments.STARCH_STRIKE, zh));
+        }
+        if (page.contains("{bow}")) {
+            page = page.replace("{bow}", damageTiers(registries, ModEnchantments.CRIMSON_DRAW, zh));
+        }
         if (!page.contains("{")) return page;
         return page.replace("{drain}", BALANCE.DURABILITY_DRAIN_SECONDS.get().toString())
-                .replace("{hearts}", number(BALANCE.SHIELD_HEARTS_PER_LEVEL.get()))
+                .replace("{hearts}", tiers(level -> number(level * BALANCE.SHIELD_HEARTS_PER_LEVEL.get())))
                 .replace("{refill}", BALANCE.SHIELD_INTERVAL_SECONDS.get().toString())
                 .replace("{ward}", BALANCE.SHIELD_DURATION_SECONDS.get().toString())
                 .replace("{heal}", tiers(level -> percent(BountyConfig.lifesteal(level))))
@@ -229,22 +243,18 @@ public final class GuidePages {
                 .replace("{stacks}", tiers(level -> Integer.toString(BountyConfig.rushCap(level))))
                 .replace("{speed}", percent(BALANCE.RUSH_SPEED_PER_STACK.get()))
                 .replace("{charge}", BALANCE.RUSH_CHARGE_TICKS.get().toString())
-                .replace("{rush}", BALANCE.RUSH_DURATION_SECONDS.get().toString())
-                .replace("{sword}", tiers(level -> number((0.25 + level * 0.5) * BALANCE.SWORD_DAMAGE_MULTIPLIER.get())))
-                .replace("{bow}", tiers(level -> number(level * 0.5 * BALANCE.BOW_DAMAGE_MULTIPLIER.get())));
+                .replace("{rush}", BALANCE.RUSH_DURATION_SECONDS.get().toString());
+    }
+
+    private static String damageTiers(RegistryAccess registries, ResourceKey<Enchantment> key, boolean zh) {
+        var enchantment = registries.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key).value();
+        String custom = zh ? "由数据包决定" : "custom";
+        if (EnchantmentInfo.damage(enchantment, 1).isEmpty()) return custom;
+        return tiers(level -> EnchantmentInfo.damage(enchantment, level).orElse(custom));
     }
 
     private static String tiers(java.util.function.IntFunction<String> value) {
         return String.join("/", value.apply(1), value.apply(2), value.apply(3));
-    }
-
-    private static String number(double value) {
-        return java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP)
-                .stripTrailingZeros().toPlainString();
-    }
-
-    private static String percent(double value) {
-        return number(value * 100) + "%";
     }
 
     private static String points(double chance) {

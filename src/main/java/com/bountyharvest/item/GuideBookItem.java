@@ -75,7 +75,7 @@ public final class GuideBookItem extends WrittenBookItem {
             GuideKnowledge.discover(serverPlayer, stack);
             WrittenBookContent content = GuidePages.create(
                     GuideKnowledge.recordedMask(stack),
-                    serverPlayer.clientInformation().language()
+                    serverPlayer.clientInformation().language(), serverPlayer.registryAccess()
             );
             stack.set(DataComponents.WRITTEN_BOOK_CONTENT, content);
             // WrittenBookContent is already resolved, so vanilla will not broadcast

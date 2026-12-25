@@ -12,6 +12,7 @@ import com.bountyharvest.crop.MutationEngine;
 import com.bountyharvest.crop.VariantKind;
 import com.bountyharvest.enchantment.HarvestEvents;
 import com.bountyharvest.enchantment.ModEnchantments;
+import com.bountyharvest.enchantment.EnchantmentInfo;
 import com.bountyharvest.guide.GuideKnowledge;
 import com.bountyharvest.guide.GuidePages;
 import com.bountyharvest.item.BountyFoodItem;
@@ -31,6 +32,7 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -52,6 +54,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
@@ -191,6 +194,7 @@ public final class ModGameTests {
                 clearPlot();
                 testCharmToggleAndInventoryUse();
                 testSwordAndBowEffects();
+                testEnchantmentTooltips();
                 testBulwarkShield();
                 testGuideBookUnlocksPages();
                 clearPlot();
@@ -628,6 +632,63 @@ public final class ModGameTests {
                     "Mending should spend 10 XP to repair 20 durability on an active inventory charm");
         }
 
+        private void testEnchantmentTooltips() {
+            var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var lines = new ArrayList<Component>();
+            var display = TooltipDisplay.DEFAULT;
+            for (var key : ModEnchantments.ALL) {
+                var enchantment = registry.getOrThrow(key);
+                for (int rank = 1; rank <= 3; rank++) {
+                    ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+                    book.enchant(enchantment, rank);
+                    lines.clear();
+                    EnchantmentInfo.append(book, display, lines, false, false);
+                    helper.assertTrue(lines.size() == 2, "Expected description and Shift hint for " + key);
+                    var summary = (TranslatableContents) lines.getFirst().getContents();
+                    helper.assertTrue(summary.getKey().equals("enchantment.bountyharvest." + key.identifier().getPath() + ".desc"),
+                            "Book summary should use the shared description key");
+                    lines.clear();
+                    EnchantmentInfo.append(book, display, lines, false, true);
+                    helper.assertTrue(lines.size() == 1 && ((TranslatableContents) lines.getFirst().getContents())
+                            .getKey().endsWith(".shift"), "External summaries should leave only the Shift hint");
+                    lines.clear();
+                    EnchantmentInfo.append(book, display, lines, true, true);
+                    helper.assertTrue(lines.size() == (key == ModEnchantments.CRIMSON_DRAW ? 3 : 2),
+                            "External summaries must keep only the level details for " + key);
+                    String expected;
+                    if (key == ModEnchantments.STARCH_STRIKE || key == ModEnchantments.CRIMSON_DRAW) {
+                        var add = (AddValue) enchantment.value().getEffects(EnchantmentEffectComponents.DAMAGE).getFirst().effect();
+                        expected = EnchantmentInfo.number(add.value().calculate(rank));
+                    } else if (key == ModEnchantments.GOLDEN_HARVEST) {
+                        expected = EnchantmentInfo.percent(BountyConfig.harvestChance(rank));
+                    } else {
+                        expected = EnchantmentInfo.number(BALANCE.SHIELD_HEARTS_PER_LEVEL.get() * rank);
+                    }
+                    var detail = (TranslatableContents) lines.getFirst().getContents();
+                    helper.assertTrue(expected.equals(detail.getArgs()[0]), "Wrong tooltip value for " + key + " " + rank);
+                    lines.clear();
+                    EnchantmentInfo.append(book, display.withHidden(DataComponents.STORED_ENCHANTMENTS, true),
+                            lines, true, false);
+                    helper.assertTrue(lines.isEmpty(), "Hidden enchantments must stay hidden");
+                }
+            }
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.enchant(registry.getOrThrow(ModEnchantments.STARCH_STRIKE), 3);
+            EnchantmentInfo.append(sword, display, lines, false, false);
+            helper.assertTrue(lines.isEmpty(), "Equipment details must require Shift");
+            EnchantmentInfo.append(sword, display, lines, true, false);
+            helper.assertTrue(lines.size() == 2, "Shift must show damage and healing");
+            ItemStack mixed = new ItemStack(Items.ENCHANTED_BOOK);
+            mixed.enchant(registry.getOrThrow(Enchantments.MENDING), 1);
+            lines.clear();
+            EnchantmentInfo.append(mixed, display, lines, true, false);
+            helper.assertTrue(lines.isEmpty(), "Do not annotate vanilla enchantments");
+            mixed.enchant(registry.getOrThrow(ModEnchantments.GOLDEN_HARVEST), 1);
+            mixed.enchant(registry.getOrThrow(ModEnchantments.CRIMSON_DRAW), 2);
+            EnchantmentInfo.append(mixed, display, lines, false, false);
+            helper.assertTrue(lines.size() == 5, "Mixed book needs two labeled summaries and one hint");
+        }
+
         private void testSwordAndBowEffects() {
             FakePlayer player = freshPlayer();
             var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -756,7 +817,7 @@ public final class ModGameTests {
             player.getInventory().setItem(8, guide);
             helper.assertTrue(GuideKnowledge.recordedMask(guide) == 0, "A fresh handbook records no crops");
 
-            WrittenBookContent empty = GuidePages.create(0, "zh_cn");
+            WrittenBookContent empty = GuidePages.create(0, "zh_cn", level.registryAccess());
             helper.assertTrue(empty.getPages(true).size() == 3,
                     "An empty handbook contains the intro and two general pages");
             String emptyText = pagesText(empty);
@@ -776,7 +837,7 @@ public final class ModGameTests {
             helper.assertTrue(!GuideKnowledge.discover(player, guide),
                     "Discovering the same crops again should not change the record");
 
-            WrittenBookContent twoCrops = GuidePages.create(mask, "zh_cn");
+            WrittenBookContent twoCrops = GuidePages.create(mask, "zh_cn", level.registryAccess());
             helper.assertTrue(twoCrops.getPages(true).size() == 13,
                     "Two recorded crops add ten crop pages to the three general pages");
             String twoCropsText = pagesText(twoCrops);
@@ -789,10 +850,10 @@ public final class ModGameTests {
 
             player.getInventory().setItem(2, new ItemStack(Items.POTATO));
             helper.assertTrue(GuideKnowledge.discover(player, guide), "Potato should unlock its five pages");
-            WrittenBookContent threeCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn");
+            WrittenBookContent threeCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn", level.registryAccess());
             helper.assertTrue(threeCrops.getPages(true).size() == 18,
                     "Three recorded crops should generate eighteen pages");
-            String englishText = pagesText(GuidePages.create(GuideKnowledge.recordedMask(guide), "en_us"));
+            String englishText = pagesText(GuidePages.create(GuideKnowledge.recordedMask(guide), "en_us", level.registryAccess()));
             helper.assertTrue(englishText.contains("Potato · Effects") && englishText.contains("Carrot · Charm"),
                     "English-language players should receive the English page text");
             helper.assertTrue(!englishText.contains("土豆 · 作用"), "English pages should not mix in Chinese page text");
@@ -802,7 +863,7 @@ public final class ModGameTests {
                     "Obtaining a modded crop product such as a Dream Fruit King should unlock that crop");
             helper.assertTrue((GuideKnowledge.recordedMask(guide) & GuideKnowledge.bit(CropFamily.WHEAT)) != 0,
                     "The wheat page should be recorded from a Dream Wheat King");
-            WrittenBookContent allCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn");
+            WrittenBookContent allCrops = GuidePages.create(GuideKnowledge.recordedMask(guide), "zh_cn", level.registryAccess());
             helper.assertTrue(allCrops.getPages(true).size() == 23
                             && pagesText(allCrops).contains("小麦 · 专属附魔"),
                     "All four recorded crops should generate 23 pages, including the wheat enchantment page");
@@ -897,7 +958,8 @@ public final class ModGameTests {
                         - speed * 1.1) < 1e-6, "Configured stack cap, speed and charge must apply");
                 BALANCE.MAX_LIFESTEAL.set(0.07);
                 BALANCE.HARVEST_CHANCE_PER_LEVEL.set(0.5);
-                String book = pagesText(GuidePages.create(GuideKnowledge.ALL_MASK, "zh_cn"));
+                testEnchantmentTooltips();
+                String book = pagesText(GuidePages.create(GuideKnowledge.ALL_MASK, "zh_cn", level.registryAccess()));
                 helper.assertTrue(book.contains("7%/7%/7%") && book.contains("50%/100%/100%")
                                 && book.contains("1.25") && !book.contains("{"),
                         "Guide pages should reflect effective capped values");
