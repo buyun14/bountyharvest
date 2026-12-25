@@ -278,6 +278,15 @@ def main():
         key = f"enchantment.bountyharvest.{enchantment_id}"
         check(bool(zh.get(key)) and bool(en.get(key)), f"missing localized name for enchantment {enchantment_id}")
 
+        check(all(texts.get(key + ".desc") for texts in (zh, en)), f"missing description for {key}")
+
+    for suffix, count in {"shift": 0, "armor": 1, "refill": 2, "sword": 1, "bow": 1,
+                          "sword.custom": 0, "bow.custom": 0, "heal": 1, "rush": 2,
+                          "stack": 2, "pickaxe": 1, "silk": 0}.items():
+        key = f"tooltip.bountyharvest.enchant.{suffix}"
+        for texts in (zh, en):
+            check(bool(texts.get(key)) and texts[key].count("%s") == count, f"invalid tooltip {key}")
+
     required_common = [
         "itemGroup.bountyharvest",
         "crop.bountyharvest.carrot", "crop.bountyharvest.potato",

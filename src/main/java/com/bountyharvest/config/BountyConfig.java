@@ -74,15 +74,15 @@ public final class BountyConfig {
     }
 
     public static double lifesteal(int level) {
-        return Math.min(BALANCE.MAX_LIFESTEAL.get(), BALANCE.LIFESTEAL_BASE.get() + BALANCE.LIFESTEAL_PER_LEVEL.get() * level);
+        return Math.min(read(BALANCE.MAX_LIFESTEAL), read(BALANCE.LIFESTEAL_BASE) + read(BALANCE.LIFESTEAL_PER_LEVEL) * level);
     }
 
     public static double harvestChance(int level) {
-        return Math.min(1, BALANCE.HARVEST_CHANCE_PER_LEVEL.get() * level);
+        return Math.min(1, read(BALANCE.HARVEST_CHANCE_PER_LEVEL) * level);
     }
 
     public static int rushCap(int level) {
-        return Math.min(BALANCE.RUSH_MAX_STACKS.get(), BALANCE.RUSH_BASE_STACKS.get() + level);
+        return Math.min(read(BALANCE.RUSH_MAX_STACKS), read(BALANCE.RUSH_BASE_STACKS) + level);
     }
 
     private BountyConfig() {
